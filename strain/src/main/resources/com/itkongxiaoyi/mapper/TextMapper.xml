@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.itkongxiaoyi.mapper.TextMapper">
+
+    <resultMap id="BaseResultMap" type="com.itkongxiaoyi.entity.Text">
+        <id column="id" property="id"/>
+        <result column="number" property="number"/>
+        <result column="scientific_name" property="scientificName"/>
+        <result column="dsm-number" property="dsmNumber"/>
+        <result column="strain_number" property="strainNumber"/>
+        <result column="type_strain" property="typeStrain"/>
+        <result column="domain" property="domain"/>
+        <result column="phylum" property="phylum"/>
+        <result column="class" property="classField"/>
+        <result column="order" property="order"/>
+        <result column="family" property="family"/>
+        <result column="genus" property="genus"/>
+        <result column="species" property="species"/>
+        <result column="full_scientific_name" property="fullScientificName"/>
+        <result column="ph_optimum_min" property="phOptimumMin"/>
+        <result column="ph_optimum_max" property="phOptimumMax"/>
+        <result column="ph_growth_min" property="phGrowthMin"/>
+        <result column="ph_growth_max" property="phGrowthMax"/>
+        <result column="ph_range_type" property="phRangeType"/>
+        <result column="salt_optimum_min" property="saltOptimumMin"/>
+        <result column="salt_optimum_max" property="saltOptimumMax"/>
+        <result column="salt_growth_min" property="saltGrowthMin"/>
+        <result column="salt_growth_max" property="saltGrowthMax"/>
+        <result column="isolation_source_level_1" property="isolationSourceLevel1"/>
+        <result column="isolation_source_level_2" property="isolationSourceLevel2"/>
+        <result column="isolation_source_level_3" property="isolationSourceLevel3"/>
+        <result column="genome_sequences_insdc_accession" property="genomeSequencesInsdcAccession"/>
+        <result column="insdc_accession_link" property="insdcAccessionLink"/>
+        <result column="Genome sequences Assembly level" property="genomeSequencesAssemblyLevel"/>
+    </resultMap>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        select * from text
+    </select>
+</mapper>

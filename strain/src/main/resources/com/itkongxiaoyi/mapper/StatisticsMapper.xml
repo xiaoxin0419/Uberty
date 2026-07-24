@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.itkongxiaoyi.mapper.StatisticsMapper">
+    <select id="countStrains" resultType="int">
+        SELECT COUNT(*) FROM microbial_strains_max
+    </select>
+    
+    <select id="countTypeStrains" resultType="int">
+        SELECT COUNT(*) FROM microbial_strains_max WHERE type_strain = 1
+    </select>
+    
+    <select id="countHalophileStrains" resultType="int">
+        SELECT COUNT(*) FROM microbial_strains_max WHERE ph_range_type = 'halophile'
+    </select>
+    
+    <select id="countAlkaliphileStrains" resultType="int">
+        SELECT COUNT(*) FROM microbial_strains_max WHERE ph_range_type = 'alkaliphile'
+    </select>
+    
+    <select id="countDomains" resultType="int">
+        SELECT COUNT(DISTINCT domain) FROM microbial_strains_max WHERE domain IS NOT NULL AND domain != ''
+    </select>
+    
+    <select id="countPhylums" resultType="int">
+        SELECT COUNT(DISTINCT phylum) FROM microbial_strains_max WHERE phylum IS NOT NULL AND phylum != ''
+    </select>
+    
+    <select id="countClasses" resultType="int">
+        SELECT COUNT(DISTINCT class) FROM microbial_strains_max WHERE class IS NOT NULL AND class != ''
+    </select>
+    
+    <select id="countOrders" resultType="int">
+        SELECT COUNT(DISTINCT `order`) FROM microbial_strains_max WHERE `order` IS NOT NULL AND `order` != ''
+    </select>
+    
+    <select id="countFamilies" resultType="int">
+        SELECT COUNT(DISTINCT family) FROM microbial_strains_max WHERE family IS NOT NULL AND family != ''
+    </select>
+    
+    <select id="countGenus" resultType="int">
+        SELECT COUNT(DISTINCT genus) FROM microbial_strains_max WHERE genus IS NOT NULL AND genus != ''
+    </select>
+    
+    <select id="countSpecies" resultType="int">
+        SELECT COUNT(DISTINCT species) FROM microbial_strains_max WHERE species IS NOT NULL AND species != ''
+    </select>
+</mapper>

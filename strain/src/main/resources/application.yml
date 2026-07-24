@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: sport performance management system
+    #数据库连接信息配置
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/halalkalibac
+    username: root
+    # 0开头必须加引号 ''
+    password: '041900'
+
+  servlet:
+    multipart:
+      #单个文件最大可上传的大小，默认时1MB
+      max-file-size: 10MB
+      #单次请求所有文件最大可上传的大小，默认时10MB
+      max-request-size: 100MB
+
+  # Spring AI Ollama 配置（远程服务器）
+  ai:
+    ollama:
+      base-url: http://192.168.50.13:11434
+      chat:
+        options:
+          model: qwen2.5:1.5b
+
+#mybatis配置
+mybatis:
+  configuration:
+    #配置SQL日志打印在控制台
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    #开启驼峰命名规则映射 例子：abc_xyz --> abcXyz
+    map-underscore-to-camel-case: true
+
+#打开spring事务管理的debug日志
+logging:
+  level:
+    org:
+      springframework:
+        jdbc:
+          support:
+            JdbcTransactionManager: debug
+# 开发环境配置
+server:
+  # 服务器的HTTP端口，默认为8080
+  port: 8080

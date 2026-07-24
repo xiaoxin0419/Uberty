@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.itkongxiaoyi.mapper.StrainInfoMapper">
+
+    <insert id="batchInsert">
+        insert into straininfo(Designation) values
+        <foreach collection="list" item="item" separator="," >
+            (#{item.designation})
+        </foreach>
+    </insert>
+
+    <select id="findAll" resultType="com.itkongxiaoyi.entity.StrainInfo">
+        select * from straininfo
+    </select>
+
+    <select id="findByIsYes" resultType="com.itkongxiaoyi.entity.StrainInfo">
+        select * from straininfo where is_yes = #{value}
+    </select>
+</mapper>

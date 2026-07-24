@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.itkongxiaoyi.mapper.StrainBatchMapper">
+
+    <insert id="batchInsert">
+        insert into microbial_strains_max(
+            number, scientific_name, strain_number, type_strain, domain, phylum, class, `order`, family, genus, species,
+            full_scientific_name, gram_stain, cell_length_min, cell_length_max, cell_width_min, cell_width_max, cell_shape,
+            motility, motility_confidence, flagellum_arrangement, colony_size_min, colony_size_max, colony_color, colony_shape,
+            incubation_period, medium_name, medium_growth, temp_growth, temp_optimum_min, temp_optimum_max, temp_growth_min,
+            temp_growth_max, ph_ability, ph_optimum_min, ph_optimum_max, ph_growth_min, ph_growth_max, ph_range_type,
+            oxygen_tolerance, oxygen_tolerance_confidence, spore_formation, spore_formation_confidence, salt_type, salt_growth,
+            salt_optimum_min, salt_optimum_max, salt_growth_min, salt_growth_max, isolation_source_level_1, isolation_source_level_2,
+            isolation_source_level_3, sample_type, sampling_date, geographic_location, country, country_iso_3_code, continent,
+            latitude, longitude, enrichment_culture, enrichment_culture_temperature, isolation_procedure, genome_sequences_description,
+            genome_sequences_assembly_level, genome_sequences_insdc_accession, insdc_accession_link, genome_sequences_bv_brc_accession,
+            bv_brc_accession_link, genome_sequences_img_accession, img_accession_link, genome_sequences_ncbi_tax_id, ncbi_tax_link_genome,
+            `16s_sequences_description`, `16s_sequences_accession`, `16s_sequences_length`, `16s_sequences_database`,
+            `16s_sequences_ncbi_tax_id`, ncbi_tax_link_16s, gc_content, gc_content_method
+        ) values
+        <foreach collection="strains" item="strain" separator="," >
+            (
+                #{strain.number}, #{strain.scientificName}, #{strain.strainNumber}, #{strain.typeStrain}, #{strain.domain}, #{strain.phylum}, #{strain.classField}, #{strain.order}, #{strain.family}, #{strain.genus}, #{strain.species},
+                #{strain.fullScientificName}, #{strain.gramStain}, #{strain.cellLengthMin}, #{strain.cellLengthMax}, #{strain.cellWidthMin}, #{strain.cellWidthMax}, #{strain.cellShape},
+                #{strain.motility}, #{strain.motilityConfidence}, #{strain.flagellumArrangement}, #{strain.colonySizeMin}, #{strain.colonySizeMax}, #{strain.colonyColor}, #{strain.colonyShape},
+                #{strain.incubationPeriod}, #{strain.mediumName}, #{strain.mediumGrowth}, #{strain.tempGrowth}, #{strain.tempOptimumMin}, #{strain.tempOptimumMax}, #{strain.tempGrowthMin},
+                #{strain.tempGrowthMax}, #{strain.phAbility}, #{strain.phOptimumMin}, #{strain.phOptimumMax}, #{strain.phGrowthMin}, #{strain.phGrowthMax}, #{strain.phRangeType},
+                #{strain.oxygenTolerance}, #{strain.oxygenToleranceConfidence}, #{strain.sporeFormation}, #{strain.sporeFormationConfidence}, #{strain.saltType}, #{strain.saltGrowth},
+                #{strain.saltOptimumMin}, #{strain.saltOptimumMax}, #{strain.saltGrowthMin}, #{strain.saltGrowthMax}, #{strain.isolationSourceLevel1}, #{strain.isolationSourceLevel2},
+                #{strain.isolationSourceLevel3}, #{strain.sampleType}, #{strain.samplingDate}, #{strain.geographicLocation}, #{strain.country}, #{strain.countryIso3Code}, #{strain.continent},
+                #{strain.latitude}, #{strain.longitude}, #{strain.enrichmentCulture}, #{strain.enrichmentCultureTemperature}, #{strain.isolationProcedure}, #{strain.genomeSequencesDescription},
+                #{strain.genomeSequencesAssemblyLevel}, #{strain.genomeSequencesInsdcAccession}, #{strain.insdcAccessionLink}, #{strain.genomeSequencesBvBrcAccession},
+                #{strain.bvBrcAccessionLink}, #{strain.genomeSequencesImgAccession}, #{strain.imgAccessionLink}, #{strain.genomeSequencesNcbiTaxId}, #{strain.ncbiTaxLinkGenome},
+                #{strain._16sSequencesDescription}, #{strain._16sSequencesAccession}, #{strain._16sSequencesLength}, #{strain._16sSequencesDatabase},
+                #{strain._16sSequencesNcbiTaxId}, #{strain.ncbiTaxLink16s}, #{strain.gcContent}, #{strain.gcContentMethod}
+            )
+        </foreach>
+    </insert>
+</mapper>

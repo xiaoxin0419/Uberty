@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.itkongxiaoyi.mapper.TeamMemberMapper">
+    <select id="list" resultType="com.itkongxiaoyi.entity.TeamMember">
+        SELECT id, name, position, responsibility, is_main as isMain
+        FROM team_members
+        ORDER BY isMain DESC, id ASC
+    </select>
+
+    <select id="getById" resultType="com.itkongxiaoyi.entity.TeamMember">
+        SELECT id, name, position, responsibility, is_main as isMain
+        FROM team_members
+        WHERE id = #{id}
+    </select>
+
+    <insert id="add" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO team_members (name, position, responsibility, is_main)
+        VALUES (#{name}, #{position}, #{responsibility}, #{isMain})
+    </insert>
+
+    <update id="update">
+        UPDATE team_members
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="position != null">position = #{position},</if>
+            <if test="responsibility != null">responsibility = #{responsibility},</if>
+            <if test="isMain != null">is_main = #{isMain},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM team_members WHERE id = #{id}
+    </delete>
+</mapper>
