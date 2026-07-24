@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 @Slf4j
 /**
- * 学生管理控制器
+ * 菌株管理控制器
  */
 @RestController
 @RequestMapping("/api/strain")

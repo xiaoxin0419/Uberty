@@ -61,7 +61,7 @@ onUnmounted(() => {
 const messages = ref([
   {
     role: 'assistant',
-    content: 'Hello! I am your AI assistant for Halalkalibac. How can I help you today?'
+    content: 'Hello! I am your AI assistant for Uberty. How can I help you today?'
   }
 ])
 

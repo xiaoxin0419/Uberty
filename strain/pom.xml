@@ -9,10 +9,10 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.itkongxiaoyi</groupId>
-    <artifactId>strain</artifactId>
+    <artifactId>uberty</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>Halalkalibac</name>
-    <description>Halalkalibac</description>
+    <name>Uberty</name>
+    <description>Uberty</description>
     <url/>
     <licenses>
         <license/>

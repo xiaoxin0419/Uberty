@@ -22,7 +22,7 @@ public class StrainBatchServiceImpl implements StrainBatchService {
     @Autowired
     private StrainBatchMapper strainBatchMapper;
     @Override
-    public int importStudents(MultipartFile file) {
+    public int importStrains(MultipartFile file) {
         List<MicrobialStrainMax> strainList = new ArrayList<>();
         try (InputStream is = file.getInputStream();
              Workbook workbook = new XSSFWorkbook(is)) {
@@ -34,7 +34,7 @@ public class StrainBatchServiceImpl implements StrainBatchService {
                 MicrobialStrainMax strain = new MicrobialStrainMax();
                 // 按照SQL表结构的字段顺序映射Excel列
                 // 自动生成本库的菌株序列号
-                String newNumber = "HAL-" + System.currentTimeMillis() + i; // 格式：HAL-时间戳-索引，确保不重复
+                String newNumber = "UBERTY-" + System.currentTimeMillis() + i; // 格式：UBERTY-时间戳-索引，确保不重复
                 strain.setNumber(newNumber); // 自己本库存的菌株编号
                 strain.setScientificName(getCellValueAsString(row.getCell(0))); // 菌株名称
                 strain.setStrainNumber(getCellValueAsString(row.getCell(1))); // 其他重要库中的菌株编号

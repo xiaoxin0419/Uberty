@@ -41,7 +41,7 @@ public class StrainBatchController {
 
     @PostMapping("/api/strain/imports")
     public ResultBatch importStrainInfo(@RequestParam("file") MultipartFile file) {
-        int count = strainBatchService.importStudents(file);
+        int count = strainBatchService.importStrains(file);
         return ResultBatch.success("菌株信息导入成功", count);
     }
 

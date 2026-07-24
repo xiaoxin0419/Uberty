@@ -70,7 +70,7 @@ const getIsMainText = (isMain) => {
       </template>
       <div class="team-description">
         <p>
-          The highly motivated team is currently working on bringing new features to the comprehensive Halalkalibac data.
+          The highly motivated team is currently working on bringing new features to the comprehensive Uberty data.
           With expertise in various fields, the team is dedicated to maintaining and enhancing the database.
         </p>
       </div>

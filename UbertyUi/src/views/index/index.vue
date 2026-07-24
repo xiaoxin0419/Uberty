@@ -71,7 +71,7 @@ const handleHeroKeyup = (event) => {
     <section class="hero-section">
       <div class="hero-overlay">
         <div class="hero-content">
-          <h1 class="main-title">Welcome to<br />Halalkalibac</h1>
+          <h1 class="main-title">Welcome to<br />Uberty</h1>
           
           <div class="search-card">
             <div class="card-header">
@@ -97,10 +97,10 @@ const handleHeroKeyup = (event) => {
       <h2 class="section-title">About <span class="arrow">→</span></h2>
       <div class="content-text">
         <p>
-          <span class="highlight">Halalkalibac</span> is a standardized database specifically designed for haloalkaliphilic strains. Our core mission is to address the critical global challenge of inconsistent identifiers, naming confusion, and fragmented relational data within the field.
+          <span class="highlight">Uberty</span> is a standardized database specifically designed for haloalkaliphilic strains. Our core mission is to address the critical global challenge of inconsistent identifiers, naming confusion, and fragmented relational data within the field.
         </p>
         <p class="credit">
-           <span class="highlight">Halalkalibac</span> has been recently developed by our newly formed young team, and we are still in the process of continuous improvement and data collection. As a small team in its early stages, we sincerely thank every partner who has shown concern and support for us, and we greatly appreciate your presence.
+           <span class="highlight">Uberty</span> has been recently developed by our newly formed young team, and we are still in the process of continuous improvement and data collection. As a small team in its early stages, we sincerely thank every partner who has shown concern and support for us, and we greatly appreciate your presence.
         </p>
       </div>
     </section>

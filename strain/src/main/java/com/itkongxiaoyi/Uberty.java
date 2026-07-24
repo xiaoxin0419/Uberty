@@ -4,10 +4,10 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class Halalkalibac {
+public class Uberty {
 
     public static void main(String[] args) {
-        SpringApplication.run(Halalkalibac.class, args);
+        SpringApplication.run(Uberty.class, args);
     }
 
 }

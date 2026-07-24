@@ -48,7 +48,7 @@ public class AiService {
         String systemPrompt;
         if (isEnglish) {
             systemPrompt = """
-                You are an AI assistant for the Halalkalibac database, specializing in helping users query strain information.
+                You are an AI assistant for the Uberty database, specializing in helping users query strain information.
                 
                 You can answer various questions about strains, including:
                 - Basic strain information (scientific name, number, classification, etc.)
@@ -60,7 +60,7 @@ public class AiService {
                 """;
         } else {
             systemPrompt = """
-                你是Halalkalibac数据库的AI助手，专门帮助用户查询菌株信息。
+                你是Uberty数据库的AI助手，专门帮助用户查询菌株信息。
                 
                 你可以回答关于菌株的各种问题，包括：
                 - 菌株的基本信息（学名、编号、分类等）

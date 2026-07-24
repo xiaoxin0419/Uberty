@@ -34,7 +34,7 @@ const closeAiChat = () => {
         <!-- 使用 router-link 包裹 Logo 和 标题 -->
         <router-link to="/index" class="logo-link">
           <img src="@/assets/index.jpg" alt="StrainInfo Logo" class="main-logo" />
-          <span class="title">Halalkalibac</span>
+          <span class="title">Uberty</span>
         </router-link>
         <!-- AI按钮 -->
         <button class="ai-btn" @click="openAiChat">🐙 AI</button>

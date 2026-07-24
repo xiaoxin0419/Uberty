@@ -52,7 +52,7 @@ onMounted(() => {
       <div class="intro-content">
         <h2 class="intro-title">Get in Touch</h2>
         <p class="intro-text">
-          Halalkalibac is a comprehensive database service developed to provide detailed information
+          Uberty is a comprehensive database service developed to provide detailed information
           about microbial strains. We are continuously working to improve and expand our database.
         </p>
         <p class="intro-text">

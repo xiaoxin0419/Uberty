@@ -30,13 +30,13 @@ const apiEndpoints = [
         items: [
           {
             strainId: 'H001',
-            strainName: 'Halalkalibac salinus',
+            strainName: 'Uberty salinus',
             domain: 'Bacteria',
             phylum: 'Firmicutes',
             class: 'Bacilli',
             order: 'Bacillales',
             family: 'Bacillaceae',
-            genus: 'Halalkalibac',
+            genus: 'Uberty',
             species: 'salinus'
           }
         ]
@@ -73,7 +73,7 @@ const apiEndpoints = [
       code: 200,
       message: 'success',
       data: {
-        email: 'halalkalibac@example.com'
+        email: 'uberty@example.com'
       }
     }
   },
@@ -188,7 +188,7 @@ const selectEndpoint = (endpoint) => {
           <div class="guide-container">
             <el-card shadow="hover">
               <h3>Getting Started</h3>
-              <p>Welcome to the Halalkalibac REST API. This API provides access to strain information, team members, contact details, and statistics.</p>
+              <p>Welcome to the Uberty REST API. This API provides access to strain information, team members, contact details, and statistics.</p>
 
               <h3>Base URL</h3>
               <pre class="code-block">http://localhost:8080</pre>

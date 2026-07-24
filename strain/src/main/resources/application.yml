@@ -1,11 +1,11 @@
 spring:
   application:
-    name: sport performance management system
+    name: Uberty
     #数据库连接信息配置
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/halalkalibac
+    url: jdbc:mysql://127.0.0.1:3306/uberty
     username: root
     # 0开头必须加引号 ''
     password: '041900'
