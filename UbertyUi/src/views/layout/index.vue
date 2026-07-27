@@ -31,7 +31,7 @@ const isHome = computed(() => route.path === '/index' || route.path === '/')
   <div v-else class="app-shell">
     <header class="app-header">
       <router-link to="/index" class="brand-link">
-        <span class="brand-symbol">U</span>
+        <img class="brand-symbol" src="/favicon.png" alt="" aria-hidden="true" />
         <span>Uberty</span>
       </router-link>
       <button class="ai-button" type="button" @click="showAiChat = true">
@@ -158,15 +158,13 @@ const isHome = computed(() => route.path === '/index' || route.path === '/')
 }
 
 .brand-symbol {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
+  padding: 2px;
+  object-fit: contain;
+  border: 1px solid #e0e8e3;
   border-radius: 50%;
-  font-size: 22px;
-  color: #fff;
-  background: #245c64;
+  background: #fff;
 }
 
 .ai-button {

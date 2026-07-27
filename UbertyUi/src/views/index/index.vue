@@ -17,11 +17,28 @@ const openModule = (path) => {
     <section class="hero">
       <div class="brand-lockup">
         <div class="brand-line">
-          <h1>Uberty</h1>
-          <span class="leaf-mark" aria-hidden="true">
-            <i></i>
-            <i></i>
-          </span>
+          <img class="brand-emblem" src="/favicon.png" alt="Uberty emblem" />
+          <div class="wordmark">
+            <h1>Uberty</h1>
+            <svg
+              class="leaf-mark"
+              viewBox="0 0 64 72"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path class="sprout-stem" d="M31 68C31.5 55 30 42 27 29" />
+              <path
+                class="sprout-leaf"
+                d="M27.5 31.5C17.5 32.2 8.6 26.8 5 17.5c10.4-2.2 20.3.7 25.2 9.4-1.2 1.8-2 3.2-2.7 4.6Z"
+              />
+              <path class="sprout-vein" d="M27 29C21 24.2 15 21 8.8 19.2" />
+              <path
+                class="sprout-leaf"
+                d="M30 24.8C31.8 13.4 40.2 5.2 51.8 4c1.3 11.4-3.3 21.4-15 25.7-2.4-1.2-4.6-2.8-6.8-4.9Z"
+              />
+              <path class="sprout-vein" d="M32.5 25.5C38.3 18 44.3 11.9 49.8 7.1" />
+            </svg>
+          </div>
         </div>
         <p class="platform-name">Synthetic Microbiome Intelligent Recommendation Platform</p>
       </div>
@@ -159,7 +176,20 @@ const openModule = (path) => {
 
 .brand-line {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: 18px;
+}
+
+.brand-emblem {
+  width: clamp(92px, 7vw, 118px);
+  height: clamp(92px, 7vw, 118px);
+  object-fit: contain;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.32));
+}
+
+.wordmark {
+  position: relative;
+  display: inline-block;
 }
 
 .brand-line h1 {
@@ -173,42 +203,36 @@ const openModule = (path) => {
 }
 
 .leaf-mark {
-  position: relative;
-  width: 54px;
-  height: 58px;
-  margin: -8px 0 0 10px;
-}
-
-.leaf-mark::after {
   position: absolute;
-  left: 27px;
-  bottom: 1px;
-  width: 2px;
-  height: 38px;
-  content: "";
-  background: var(--ivory);
-  transform: rotate(-9deg);
-  transform-origin: bottom;
+  top: -35px;
+  right: -41px;
+  width: 61px;
+  height: 69px;
+  overflow: visible;
+  filter: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.2));
+  transform: rotate(5deg);
 }
 
-.leaf-mark i {
-  position: absolute;
-  width: 25px;
-  height: 14px;
-  background: var(--ivory);
-  border-radius: 100% 0 100% 0;
+.sprout-stem,
+.sprout-vein {
+  fill: none;
+  stroke: var(--ivory);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.leaf-mark i:first-child {
-  top: 8px;
-  left: 5px;
-  transform: rotate(28deg);
+.sprout-stem {
+  stroke-width: 3.2;
 }
 
-.leaf-mark i:last-child {
-  top: 2px;
-  right: 0;
-  transform: rotate(72deg);
+.sprout-leaf {
+  fill: var(--ivory);
+}
+
+.sprout-vein {
+  opacity: 0.55;
+  stroke: rgba(34, 69, 55, 0.72);
+  stroke-width: 1.15;
 }
 
 .platform-name {
@@ -492,8 +516,20 @@ const openModule = (path) => {
   }
 
   .leaf-mark {
-    transform: scale(0.75);
-    transform-origin: top left;
+    top: -29px;
+    right: -34px;
+    transform: scale(0.82) rotate(5deg);
+  }
+
+  .brand-line {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .brand-emblem {
+    width: 88px;
+    height: 88px;
   }
 
   .value-line span {
