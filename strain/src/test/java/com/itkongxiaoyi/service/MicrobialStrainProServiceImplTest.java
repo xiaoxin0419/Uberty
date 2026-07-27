@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -56,12 +57,18 @@ class MicrobialStrainProServiceImplTest {
             row.createCell(20).setCellValue(834.26);
             row.createCell(21).setCellValue(46.9);
             row.createCell(22).setCellValue("Environmental");
+
+            Row rowWithoutName = sheet.createRow(2);
+            rowWithoutName.createCell(1).setCellValue("N/A");
+            rowWithoutName.createCell(22).setCellValue("Environmental");
             workbook.write(output);
             workbookBytes = output.toByteArray();
         }
 
         when(mapper.findMaxNumericNumber()).thenReturn(7);
-        when(mapper.batchInsert(anyList())).thenReturn(1);
+        when(mapper.batchInsert(anyList())).thenAnswer(invocation ->
+                ((List<?>) invocation.getArgument(0)).size()
+        );
 
         int imported = service.importExcel(new MockMultipartFile(
                 "file",
@@ -72,9 +79,11 @@ class MicrobialStrainProServiceImplTest {
 
         ArgumentCaptor<List<MicrobialStrainPro>> captor = ArgumentCaptor.forClass(List.class);
         verify(mapper).batchInsert(captor.capture());
-        MicrobialStrainPro strain = captor.getValue().get(0);
+        List<MicrobialStrainPro> importedStrains = captor.getValue();
+        MicrobialStrainPro strain = importedStrains.get(0);
+        MicrobialStrainPro strainWithoutName = importedStrains.get(1);
 
-        assertEquals(1, imported);
+        assertEquals(2, imported);
         assertEquals("8", strain.getNumber());
         assertEquals(10, strain.getDsmNumber());
         assertEquals(new BigDecimal("78.74"), strain.getIaaProduction());
@@ -83,5 +92,8 @@ class MicrobialStrainProServiceImplTest {
         assertEquals(new BigDecimal("834.26"), strain.getEpsProduction());
         assertEquals(new BigDecimal("46.9"), strain.getAccDeaminase());
         assertEquals("Environmental", strain.getIsolationSourceLevel1());
+        assertEquals("9", strainWithoutName.getNumber());
+        assertNull(strainWithoutName.getScientificName());
+        assertNull(strainWithoutName.getStrainNumber());
     }
 }

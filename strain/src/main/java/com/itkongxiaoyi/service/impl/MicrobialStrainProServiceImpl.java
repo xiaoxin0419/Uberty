@@ -72,12 +72,6 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
                 }
 
                 MicrobialStrainPro strain = readRow(row, formatter);
-                if (strain.getScientificName() == null) {
-                    throw new IllegalArgumentException(
-                            "Excel 第 " + (rowIndex + 1) + " 行缺少菌株名称"
-                    );
-                }
-
                 strain.setNumber(String.valueOf(nextNumber++));
                 strain.setDsmNumber(extractDsmNumber(
                         strain.getScientificName(),
@@ -249,7 +243,7 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
 
     private boolean isEmpty(Row row, DataFormatter formatter) {
         for (int i = 0; i < COLUMN_COUNT; i++) {
-            if (!formatter.formatCellValue(row.getCell(i)).trim().isEmpty()) {
+            if (text(row, i, formatter) != null) {
                 return false;
             }
         }
@@ -258,7 +252,15 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
 
     private String text(Row row, int index, DataFormatter formatter) {
         String value = formatter.formatCellValue(row.getCell(index)).trim();
-        return value.isEmpty() ? null : value;
+        if (value.isEmpty()
+                || value.equalsIgnoreCase("null")
+                || value.equalsIgnoreCase("n/a")
+                || value.equalsIgnoreCase("na")
+                || value.equals("-")
+                || value.equals("--")) {
+            return null;
+        }
+        return value;
     }
 
     private BigDecimal decimal(Row row, int index, DataFormatter formatter) {
