@@ -15,8 +15,8 @@ const routes = [
     children: [
       { path: '/index', component: Index },
       { path: '/strains', component: Strains },
-      { path: '/strains/advanced-search', component: Strains },
-      { path: '/strains/isolation-source-search', component: Strains },
+      { path: '/strains/advanced-search', redirect: '/strains' },
+      { path: '/strains/isolation-source-search', redirect: '/strains' },
       { path: '/restapi', component: RestApi },
       { path: '/registry', component: Registry },
       { path: '/statistics', component: Statistics },

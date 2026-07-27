@@ -1,371 +1,529 @@
 <script setup>
-/**
- * Uberty 首页组件
- */
-import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { Coin, Connection, Cpu, Right } from '@element-plus/icons-vue'
 
 const router = useRouter()
 
-// 导航栏下拉跳转功能
-const searchType = ref('basic')
-
-const searchTypeOptions = [
-  { label: 'Basic Search', value: 'basic' },
-  { label: 'Advanced Search', value: 'advanced' },
-  { label: 'Isolation Source', value: 'isolation' }
-]
-
-const handleNavbarSearch = () => {
-  const routes = {
-    'basic': '/strains',
-    'advanced': '/strains/advanced-search',
-    'isolation': '/strains/isolation-source-search'
-  }
-  
-  router.push(routes[searchType.value])
-}
-
-// Hero 区域搜索
-const heroSearchQuery = ref('')
-const handleHeroSearch = () => {
-  if (heroSearchQuery.value.trim()) {
-    router.push({
-      path: '/strains',
-      query: { scientificName: heroSearchQuery.value.trim() }
-    })
-  } else {
-    router.push('/strains')
-  }
-}
-
-// 回车事件处理
-const handleHeroKeyup = (event) => {
-  if (event.key === 'Enter') {
-    handleHeroSearch()
-  }
+const openModule = (path) => {
+  if (path) router.push(path)
 }
 </script>
 
 <template>
-  <div class="page-container">
-    <!-- 1. 顶部导航栏 (保持不变) -->
-    <header class="navbar">
-      <div class="logo-area">
-      </div>
-      <div class="nav-actions">
-        <button class="icon-btn">👤</button>
-        <div class="search-bar-mini">
-          <select v-model="searchType" class="search-type-select">
-            <option v-for="option in searchTypeOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-          <button class="search-icon" @click="handleNavbarSearch">🔍</button>
-        </div>
-      </div>
-    </header>
+  <main class="home-page">
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
 
-    <!-- 2. Hero 主视觉区域 (保持不变) -->
-    <section class="hero-section">
-      <div class="hero-overlay">
-        <div class="hero-content">
-          <h1 class="main-title">Welcome to<br />Uberty</h1>
-          
-          <div class="search-card">
-            <div class="card-header">
-              <span class="icon">🧫</span>
-              <span class="label">Microbial Strains</span>
-            </div>
-            <div class="input-group">
-              <input 
-                type="text" 
-                v-model="heroSearchQuery"
-                placeholder="search in database" 
-                @keyup="handleHeroKeyup"
-              />
-              <button class="main-search-btn" @click="handleHeroSearch">🔍</button>
-            </div>
+    <section class="hero">
+      <div class="brand-lockup">
+        <div class="brand-line">
+          <h1>Uberty</h1>
+          <span class="leaf-mark" aria-hidden="true">
+            <i></i>
+            <i></i>
+          </span>
+        </div>
+        <p class="platform-name">Synthetic Microbiome Intelligent Recommendation Platform</p>
+      </div>
+
+      <div class="hero-copy">
+        <p class="eyebrow">MICROBIOME INTELLIGENCE</p>
+        <h2>Intelligent recommendations.<br />Precise matching.<br />A stronger agricultural future.</h2>
+        <div class="accent-line"></div>
+        <p class="value-line">Data-driven <span>·</span> Intelligent algorithms <span>·</span> Scientific decisions</p>
+      </div>
+    </section>
+
+    <section class="module-grid" aria-label="Uberty platform modules">
+      <article
+        class="module-card database-card"
+        tabindex="0"
+        role="link"
+        aria-label="Open Strain Data Center"
+        @click="openModule('/strains')"
+        @keyup.enter="openModule('/strains')"
+      >
+        <div class="module-icon">
+          <el-icon><Coin /></el-icon>
+        </div>
+        <div class="module-content">
+          <span class="module-number">01</span>
+          <h3>Strain Data Center</h3>
+          <div class="short-line"></div>
+          <p>Explore integrated strain records and environmental metadata.</p>
+          <div class="feature-list">
+            <span>Basic Search</span>
+            <span>Advanced Search</span>
+            <span>Isolation Source Search</span>
           </div>
         </div>
-      </div>
+        <button class="card-arrow" type="button" aria-label="Open Strain Data Center">
+          <el-icon><Right /></el-icon>
+        </button>
+      </article>
+
+      <article class="module-card syncom-card is-disabled" aria-disabled="true">
+        <div class="module-icon">
+          <el-icon><Cpu /></el-icon>
+        </div>
+        <div class="module-content">
+          <span class="module-number">02</span>
+          <div class="title-row">
+            <h3>Syncom</h3>
+            <span class="status-pill">Coming Soon</span>
+          </div>
+          <div class="short-line"></div>
+          <p>Synthetic community recommendations powered by intelligent matching.</p>
+          <div class="feature-list">
+            <span>Community Design</span>
+            <span>Compatibility Analysis</span>
+          </div>
+        </div>
+        <span class="card-arrow muted" aria-hidden="true">
+          <el-icon><Right /></el-icon>
+        </span>
+      </article>
+
+      <article
+        class="module-card api-card"
+        tabindex="0"
+        role="link"
+        aria-label="Open API Services"
+        @click="openModule('/restapi')"
+        @keyup.enter="openModule('/restapi')"
+      >
+        <div class="module-icon">
+          <el-icon><Connection /></el-icon>
+        </div>
+        <div class="module-content">
+          <span class="module-number">03</span>
+          <h3>API Services</h3>
+          <div class="short-line"></div>
+          <p>Connect trusted strain data to research tools and applications.</p>
+          <div class="feature-list">
+            <span>Open Data Access</span>
+            <span>Integration Ready</span>
+          </div>
+        </div>
+        <button class="card-arrow" type="button" aria-label="Open API Services">
+          <el-icon><Right /></el-icon>
+        </button>
+      </article>
     </section>
 
-    <!-- 3. About 关于部分 (保持不变) -->
-    <section class="about-section">
-      <h2 class="section-title">About <span class="arrow">→</span></h2>
-      <div class="content-text">
-        <p>
-          <span class="highlight">Uberty</span> is a standardized database specifically designed for haloalkaliphilic strains. Our core mission is to address the critical global challenge of inconsistent identifiers, naming confusion, and fragmented relational data within the field.
-        </p>
-        <p class="credit">
-           <span class="highlight">Uberty</span> has been recently developed by our newly formed young team, and we are still in the process of continuous improvement and data collection. As a small team in its early stages, we sincerely thank every partner who has shown concern and support for us, and we greatly appreciate your presence.
-        </p>
-      </div>
-    </section>
-
-    <!-- 4. Dashboard 图表部分 -->
-
-  </div>
+    <footer class="home-footer">
+      <span>© 2026 Uberty</span>
+      <span>Microbial intelligence for sustainable innovation</span>
+    </footer>
+  </main>
 </template>
 
 <style scoped>
-/* 基础布局保持不变 */
-.page-container {
-  font-family: Arial, sans-serif;
-  color: #333;
-  background-color: #fff;
-}
-
-.navbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 5px 20px;
-  border-bottom: 1px solid #eee;
-}
-
-.logo-area {
-  display: flex;
-  align-items: center;
-}
-
-.nav-actions {
-  display: flex;
-  align-items: flex-start;
-  gap: 2px;
-}
-
-.search-bar-mini {
-  display: flex;
-  border: 1px solid #ccc;
-  background: white;
-  align-items: stretch;
-}
-
-.search-type-select {
-  border: none;
-  border-right: 1px solid #ccc;
-  padding: 2px 5px;
-  background: transparent;
-  outline: none;
-  cursor: pointer;
-  font-size: 11px;
-  color: #666;
-  min-width: 90px;
-  height: auto;
-}
-
-.search-type-select option {
-  padding: 2px;
-}
-
-.search-icon {
-  background: #fdfdfd;
-  border: none;
-  border-left: 1px solid #ccc;
-  padding: 0 8px;
-  cursor: pointer;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-}
-
-.icon-btn {
-  background: none;
-  border: none;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 0 5px;
-  display: flex;
-  align-items: center;
-}
-
-.icon-btn:hover {
-  opacity: 0.7;
-}
-
-.hero-section {
-  height: 500px;
-  background-image: url('@/assets/hero-bg.jpg'); 
-  background-size: cover;
-  background-position: center;
+.home-page {
+  --ivory: #f8f4e9;
   position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  color: var(--ivory);
+  background:
+    linear-gradient(90deg, rgba(3, 21, 39, 0.92) 0%, rgba(3, 24, 46, 0.72) 38%, rgba(21, 32, 48, 0.22) 72%, rgba(20, 12, 24, 0.34) 100%),
+    linear-gradient(0deg, rgba(2, 15, 27, 0.76) 0%, transparent 50%),
+    url('@/assets/hero-bg.jpg') center / cover no-repeat;
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
 }
 
-.hero-overlay {
-  background: rgba(0, 0, 0, 0.3);
-  height: 100%;
-  display: flex;
-  align-items: center;
-  padding: 0 10%;
-}
-
-.main-title {
-  color: white;
-  font-size: 3rem;
-  margin-bottom: 30px;
-}
-
-.search-card {
-  background: white;
-  padding: 20px;
-  border-radius: 4px;
-  width: 100%;
-  max-width: 600px;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-}
-
-.input-group {
-  display: flex;
-  border: 1px solid #ccc;
-}
-
-.input-group input {
-  flex: 1;
-  padding: 10px;
-  border: none;
-  outline: none;
-}
-
-.main-search-btn {
-  background: #fdfdfd;
-  border: none;
-  border-left: 1px solid #ccc;
-  padding: 0 15px;
-  cursor: pointer;
-}
-
-.about-section, .stats-section {
-  padding: 40px 10%;
-}
-
-.section-title {
-  font-size: 1.5rem;
-  border-bottom: 2px solid #eec213; 
-  display: inline-block;
-  margin-bottom: 25px;
-}
-
-.content-text p {
-  line-height: 1.6;
-  color: #666;
-  margin-bottom: 15px;
-}
-
-.highlight {
-  color: #0056b3;
-  text-decoration: underline;
-}
-
-/* --- 修复统计区域 --- */
-.stats-card {
-  background: #fff;
-  border: 1px solid #f0f0f0;
-  border-radius: 12px;
-  padding: 30px 40px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.03);
-}
-
-.stats-layout {
-  display: flex;
-  gap: 60px;
-}
-
-.chart-container {
-  flex: 2;
-}
-
-.chart-info {
-  font-size: 13px;
-  color: #aaa;
-  margin-bottom: 20px;
-}
-
-.visual-box {
-  height: 250px; /* 固定的图表高度 */
-  border-left: 1px solid #eee;
-  border-bottom: 1px solid #eee;
-  position: relative;
-  display: flex;
-  align-items: flex-end; /* 确保内容底部对齐 */
-  margin-left: 40px; /* 为Y轴留出空间 */
-}
-
-.y-axis {
+.home-page::after {
   position: absolute;
-  left: -45px;
-  top: 0;
-  height: 100%;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.24));
+}
+
+.hero,
+.module-grid,
+.home-footer {
+  position: relative;
+  z-index: 2;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.78fr) minmax(420px, 1.22fr);
+  gap: clamp(48px, 8vw, 140px);
+  max-width: 1480px;
+  padding: clamp(48px, 7vh, 88px) clamp(42px, 6vw, 96px) 36px;
+  margin: 0 auto;
+}
+
+.brand-line {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+}
+
+.brand-line h1 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(74px, 8vw, 126px);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  text-shadow: 0 5px 24px rgba(0, 0, 0, 0.28);
+}
+
+.leaf-mark {
+  position: relative;
+  width: 54px;
+  height: 58px;
+  margin: -8px 0 0 10px;
+}
+
+.leaf-mark::after {
+  position: absolute;
+  left: 27px;
+  bottom: 1px;
+  width: 2px;
+  height: 38px;
+  content: "";
+  background: var(--ivory);
+  transform: rotate(-9deg);
+  transform-origin: bottom;
+}
+
+.leaf-mark i {
+  position: absolute;
+  width: 25px;
+  height: 14px;
+  background: var(--ivory);
+  border-radius: 100% 0 100% 0;
+}
+
+.leaf-mark i:first-child {
+  top: 8px;
+  left: 5px;
+  transform: rotate(28deg);
+}
+
+.leaf-mark i:last-child {
+  top: 2px;
+  right: 0;
+  transform: rotate(72deg);
+}
+
+.platform-name {
+  max-width: 540px;
+  margin: 32px 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(18px, 1.45vw, 25px);
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: rgba(248, 244, 233, 0.88);
+}
+
+.hero-copy {
+  align-self: end;
+  padding-top: 24px;
+}
+
+.eyebrow {
+  margin: 0 0 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  color: #f5bd64;
+}
+
+.hero-copy h2 {
+  max-width: 800px;
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(35px, 3.45vw, 60px);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-shadow: 0 4px 22px rgba(0, 0, 0, 0.32);
+}
+
+.accent-line {
+  width: 76px;
+  height: 4px;
+  margin: 24px 0 20px;
+  background: #e9a43b;
+}
+
+.value-line {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(16px, 1.35vw, 22px);
+  color: rgba(248, 244, 233, 0.84);
+}
+
+.value-line span {
+  padding: 0 13px;
+  color: #efb55c;
+}
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  max-width: 1480px;
+  padding: 28px clamp(42px, 6vw, 96px) 38px;
+  margin: 0 auto;
+}
+
+.module-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 20px;
+  min-height: 225px;
+  padding: 30px 30px 28px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 20px;
+  outline: none;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.26), inset 0 1px rgba(255, 255, 255, 0.08);
+  transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.module-card:not(.is-disabled) {
+  cursor: pointer;
+}
+
+.module-card:not(.is-disabled):hover,
+.module-card:not(.is-disabled):focus-visible {
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 28px 58px rgba(0, 0, 0, 0.34), inset 0 1px rgba(255, 255, 255, 0.16);
+  transform: translateY(-7px);
+}
+
+.database-card {
+  background: linear-gradient(135deg, rgba(71, 103, 52, 0.86), rgba(28, 54, 39, 0.78));
+}
+
+.syncom-card {
+  background: linear-gradient(135deg, rgba(43, 65, 85, 0.82), rgba(36, 38, 50, 0.8));
+}
+
+.api-card {
+  background: linear-gradient(135deg, rgba(157, 91, 12, 0.86), rgba(88, 45, 8, 0.8));
+}
+
+.module-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 74px;
+  height: 74px;
+  margin-top: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 18px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.module-icon .el-icon {
+  font-size: 42px;
+}
+
+.module-number {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.module-content h3 {
+  margin: 10px 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(27px, 2vw, 37px);
+  font-weight: 400;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-pill {
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.short-line {
+  width: 48px;
+  height: 2px;
+  margin: 12px 0;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.module-content p {
+  min-height: 42px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.feature-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.feature-list span {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  letter-spacing: 0.025em;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.card-arrow {
+  position: absolute;
+  right: 22px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 50%;
+  color: #fff;
+  background: transparent;
+  cursor: pointer;
+}
+
+.card-arrow.muted {
+  opacity: 0.35;
+}
+
+.is-disabled {
+  opacity: 0.82;
+}
+
+.home-footer {
+  display: flex;
   justify-content: space-between;
-  font-size: 12px;
-  color: #ccc;
-  padding-bottom: 20px; /* 避开X轴文字 */
+  max-width: 1480px;
+  padding: 0 clamp(42px, 6vw, 96px) 26px;
+  margin: 0 auto;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.5);
 }
 
-.bars-area {
-  flex: 1;
-  height: 100%; /* 必须撑满父容器，百分比高度才有效 */
-  display: flex;
-  justify-content: space-around;
-  align-items: flex-end;
-  padding: 0 10px;
+.ambient {
+  position: absolute;
+  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(80px);
 }
 
-.bar-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  width: 12%;
-  height: 100%; /* 撑满 bars-area */
+.ambient-one {
+  top: -120px;
+  left: 30%;
+  width: 380px;
+  height: 240px;
+  background: rgba(42, 132, 174, 0.18);
 }
 
-.bar-inner {
-  width: 100%;
-  background-color: #d4a017; /* 黄色柱子 */
-  margin-bottom: 5px;
-  border-radius: 2px 2px 0 0;
+.ambient-two {
+  right: 8%;
+  bottom: -120px;
+  width: 320px;
+  height: 260px;
+  background: rgba(239, 152, 47, 0.16);
 }
 
-.bar-label {
-  font-size: 12px;
-  color: #999;
-  height: 20px; /* 固定标签高度 */
-  display: flex;
-  align-items: center;
+@media (max-width: 1100px) {
+  .home-page {
+    overflow: auto;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+
+  .hero-copy {
+    max-width: 800px;
+  }
+
+  .module-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .module-card {
+    min-height: 185px;
+  }
 }
 
-.x-axis-title {
-  text-align: center;
-  font-size: 13px;
-  color: #aaa;
-  margin-top: 10px;
-}
+@media (max-width: 640px) {
+  .hero,
+  .module-grid,
+  .home-footer {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
 
-/* 右侧数据 */
-.data-list {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
+  .hero {
+    padding-top: 38px;
+  }
 
-.data-row {
-  display: flex;
-  flex-direction: column;
-}
+  .brand-line h1 {
+    font-size: 68px;
+  }
 
-.d-label {
-  font-size: 12px;
-  color: #bbb;
-}
+  .leaf-mark {
+    transform: scale(0.75);
+    transform-origin: top left;
+  }
 
-.d-value {
-  font-size: 18px;
-  font-weight: bold;
-  color: #444;
+  .value-line span {
+    padding: 0 5px;
+  }
+
+  .module-card {
+    grid-template-columns: 58px 1fr;
+    gap: 14px;
+    padding: 24px 20px;
+  }
+
+  .module-icon {
+    width: 54px;
+    height: 54px;
+  }
+
+  .module-icon .el-icon {
+    font-size: 30px;
+  }
+
+  .title-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .home-footer {
+    flex-direction: column;
+    gap: 6px;
+  }
 }
 </style>
