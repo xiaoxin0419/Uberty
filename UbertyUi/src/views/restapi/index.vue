@@ -9,7 +9,7 @@ const endpoints = [
   {
     method: 'POST',
     path: '/api/strain/imports',
-    description: 'Import the 30-column microbial_strains_pro Excel format. Column A starts with Scientific name; the internal strain ID is generated automatically.',
+    description: 'Import the 28-column microbial_strains_pro Excel format. Column A starts with Scientific name; the internal strain ID is generated automatically.',
     params: 'multipart/form-data field: file'
   },
   {

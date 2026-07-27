@@ -39,6 +39,13 @@ class MicrobialStrainProServiceImplTest {
             Sheet sheet = workbook.createSheet("Sheet1");
             Row header = sheet.createRow(0);
             header.createCell(0).setCellValue("菌株名称");
+            header.createCell(1).setCellValue("其它数据库菌株编号");
+            header.createCell(17).setCellValue("IAA（μg/mL）");
+            header.createCell(18).setCellValue("解磷（μg/mL）");
+            header.createCell(19).setCellValue("固氮（μmol C₂H₄ / h / mg protein）");
+            header.createCell(20).setCellValue("EPS（mg/L）");
+            header.createCell(21).setCellValue("ACC（μmol α-KB / h / mg protein）");
+            header.createCell(22).setCellValue("一级来源");
 
             Row row = sheet.createRow(1);
             row.createCell(0).setCellValue("Bacillus subtilis DSM 10");
@@ -48,6 +55,7 @@ class MicrobialStrainProServiceImplTest {
             row.createCell(19).setCellValue(18.74);
             row.createCell(20).setCellValue(834.26);
             row.createCell(21).setCellValue(46.9);
+            row.createCell(22).setCellValue("Environmental");
             workbook.write(output);
             workbookBytes = output.toByteArray();
         }
@@ -74,5 +82,6 @@ class MicrobialStrainProServiceImplTest {
         assertEquals(new BigDecimal("18.74"), strain.getNitrogenFixation());
         assertEquals(new BigDecimal("834.26"), strain.getEpsProduction());
         assertEquals(new BigDecimal("46.9"), strain.getAccDeaminase());
+        assertEquals("Environmental", strain.getIsolationSourceLevel1());
     }
 }

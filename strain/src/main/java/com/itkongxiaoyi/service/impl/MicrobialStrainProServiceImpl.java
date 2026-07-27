@@ -28,19 +28,19 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
      * Import/export workbook layout. The internal number, database id, DSM number
      * and type-strain flag are intentionally not workbook columns.
      */
-    private static final int COLUMN_COUNT = 30;
+    private static final int COLUMN_COUNT = 28;
     private static final int BATCH_SIZE = 500;
     private static final Pattern DSM_NUMBER_PATTERN =
             Pattern.compile("(?i)(?:^|[\\s,;])DSM\\s*[-:]?\\s*(\\d+)");
 
     private static final String[] HEADERS = {
             "菌株名称", "其它数据库菌株编号",
-            "域", "门", "纲", "目", "科", "属", "种", "完整科学名称",
-            "最佳pH最小值", "最佳pH最大值", "生长pH最小值", "生长pH最大值", "pH类型",
-            "最佳盐度最小值 (%)", "最佳盐度最大值 (%)",
+            "域", "门", "纲", "目", "科", "属", "种",
+            "最佳pH最小值", "最佳pH最大值", "生长pH最小值", "生长pH最大值",
+            "最佳盐度最小值(%)", "最佳盐度最大值(%)",
+            "生长盐度最小值(%)", "生长盐度最大值(%)",
             "IAA (μg/mL)", "解磷 (μg/mL)", "固氮 (μmol C2H4 / h / mg protein)",
             "EPS (mg/L)", "ACC (μmol α-KB / h / mg protein)",
-            "生长盐度最小值 (%)", "生长盐度最大值 (%)",
             "一级来源", "二级来源", "三级来源",
             "INSDC登录号", "INSDC链接", "基因组组装水平"
     };
@@ -168,27 +168,26 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
         strain.setFamily(text(row, 6, formatter));
         strain.setGenus(text(row, 7, formatter));
         strain.setSpecies(text(row, 8, formatter));
-        strain.setFullScientificName(text(row, 9, formatter));
-        strain.setPhOptimumMin(decimal(row, 10, formatter));
-        strain.setPhOptimumMax(decimal(row, 11, formatter));
-        strain.setPhGrowthMin(decimal(row, 12, formatter));
-        strain.setPhGrowthMax(decimal(row, 13, formatter));
-        strain.setPhRangeType(text(row, 14, formatter));
-        strain.setSaltOptimumMin(decimal(row, 15, formatter));
-        strain.setSaltOptimumMax(decimal(row, 16, formatter));
+        strain.setFullScientificName(strain.getSpecies());
+        strain.setPhOptimumMin(decimal(row, 9, formatter));
+        strain.setPhOptimumMax(decimal(row, 10, formatter));
+        strain.setPhGrowthMin(decimal(row, 11, formatter));
+        strain.setPhGrowthMax(decimal(row, 12, formatter));
+        strain.setSaltOptimumMin(decimal(row, 13, formatter));
+        strain.setSaltOptimumMax(decimal(row, 14, formatter));
+        strain.setSaltGrowthMin(decimal(row, 15, formatter));
+        strain.setSaltGrowthMax(decimal(row, 16, formatter));
         strain.setIaaProduction(decimal(row, 17, formatter));
         strain.setPhosphateSolubilization(decimal(row, 18, formatter));
         strain.setNitrogenFixation(decimal(row, 19, formatter));
         strain.setEpsProduction(decimal(row, 20, formatter));
         strain.setAccDeaminase(decimal(row, 21, formatter));
-        strain.setSaltGrowthMin(decimal(row, 22, formatter));
-        strain.setSaltGrowthMax(decimal(row, 23, formatter));
-        strain.setIsolationSourceLevel1(text(row, 24, formatter));
-        strain.setIsolationSourceLevel2(text(row, 25, formatter));
-        strain.setIsolationSourceLevel3(text(row, 26, formatter));
-        strain.setGenomeSequencesInsdcAccession(text(row, 27, formatter));
-        strain.setInsdcAccessionLink(text(row, 28, formatter));
-        strain.setGenomeSequencesAssemblyLevel(text(row, 29, formatter));
+        strain.setIsolationSourceLevel1(text(row, 22, formatter));
+        strain.setIsolationSourceLevel2(text(row, 23, formatter));
+        strain.setIsolationSourceLevel3(text(row, 24, formatter));
+        strain.setGenomeSequencesInsdcAccession(text(row, 25, formatter));
+        strain.setInsdcAccessionLink(text(row, 26, formatter));
+        strain.setGenomeSequencesAssemblyLevel(text(row, 27, formatter));
         return strain;
     }
 
@@ -197,14 +196,14 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
                 strain.getScientificName(), strain.getStrainNumber(),
                 strain.getDomain(), strain.getPhylum(), strain.getClassField(),
                 strain.getOrder(), strain.getFamily(), strain.getGenus(),
-                strain.getSpecies(), strain.getFullScientificName(),
+                strain.getSpecies(),
                 strain.getPhOptimumMin(), strain.getPhOptimumMax(),
                 strain.getPhGrowthMin(), strain.getPhGrowthMax(),
-                strain.getPhRangeType(), strain.getSaltOptimumMin(),
-                strain.getSaltOptimumMax(), strain.getIaaProduction(),
+                strain.getSaltOptimumMin(), strain.getSaltOptimumMax(),
+                strain.getSaltGrowthMin(), strain.getSaltGrowthMax(),
+                strain.getIaaProduction(),
                 strain.getPhosphateSolubilization(), strain.getNitrogenFixation(),
                 strain.getEpsProduction(), strain.getAccDeaminase(),
-                strain.getSaltGrowthMin(), strain.getSaltGrowthMax(),
                 strain.getIsolationSourceLevel1(), strain.getIsolationSourceLevel2(),
                 strain.getIsolationSourceLevel3(),
                 strain.getGenomeSequencesInsdcAccession(),
