@@ -5,7 +5,6 @@ import { getStatisticsApi } from '@/api/statistics'
 const statistics = ref({
   strains: 0,
   typeStrains: 0,
-  halophileStrains: 0,
   alkaliphileStrains: 0,
   domainCount: 0,
   phylumCount: 0,
@@ -87,11 +86,6 @@ onMounted(() => {
                     <div class="bar-inner alkaliphile" :style="{ height: getBarHeight(statistics.alkaliphileStrains) }"></div>
                     <span class="bar-label">Alkaliphile</span>
                     <span class="bar-value">{{ statistics.alkaliphileStrains.toLocaleString() }}</span>
-                  </div>
-                  <div class="bar-item">
-                    <div class="bar-inner halophile" :style="{ height: getBarHeight(statistics.halophileStrains) }"></div>
-                    <span class="bar-label">Halophile</span>
-                    <span class="bar-value">{{ statistics.halophileStrains.toLocaleString() }}</span>
                   </div>
                 </div>
               </div>
@@ -274,10 +268,6 @@ onMounted(() => {
 
 .bar-inner.type-strain {
   background-color: #409eff;
-}
-
-.bar-inner.halophile {
-  background-color: #67c23a;
 }
 
 .bar-inner.alkaliphile {

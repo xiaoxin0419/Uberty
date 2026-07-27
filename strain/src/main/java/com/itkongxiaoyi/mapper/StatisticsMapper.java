@@ -7,7 +7,6 @@ import org.apache.ibatis.annotations.Mapper;
 public interface StatisticsMapper {
     int countStrains();
     int countTypeStrains();
-    int countHalophileStrains();
     int countAlkaliphileStrains();
     
     int countDomains();

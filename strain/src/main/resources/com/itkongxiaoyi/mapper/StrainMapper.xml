@@ -1,92 +1,16 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.itkongxiaoyi.mapper.StrainMapper">
-
-    <select id="list" resultType="com.itkongxiaoyi.entity.MicrobialStrainMax">
+    <select id="list" resultMap="com.itkongxiaoyi.mapper.MicrobialStrainProMapper.BaseResultMap">
         SELECT
-        id,
-        number,
-        scientific_name as scientificName,
-        strain_number as strainNumber,
-        type_strain as typeStrain,
-        domain,
-        phylum,
-        class as classField,
-        `order`,
-        family,
-        genus,
-        species,
-        full_scientific_name as fullScientificName,
-        gram_stain as gramStain,
-        cell_length_min as cellLengthMin,
-        cell_length_max as cellLengthMax,
-        cell_width_min as cellWidthMin,
-        cell_width_max as cellWidthMax,
-        cell_shape as cellShape,
-        motility,
-        motility_confidence as motilityConfidence,
-        flagellum_arrangement as flagellumArrangement,
-        colony_size_min as colonySizeMin,
-        colony_size_max as colonySizeMax,
-        colony_color as colonyColor,
-        colony_shape as colonyShape,
-        incubation_period as incubationPeriod,
-        medium_name as mediumName,
-        medium_growth as mediumGrowth,
-        temp_growth as tempGrowth,
-        temp_optimum_min as tempOptimumMin,
-        temp_optimum_max as tempOptimumMax,
-        temp_growth_min as tempGrowthMin,
-        temp_growth_max as tempGrowthMax,
-        ph_ability as phAbility,
-        ph_optimum_min as phOptimumMin,
-        ph_optimum_max as phOptimumMax,
-        ph_growth_min as phGrowthMin,
-        ph_growth_max as phGrowthMax,
-        ph_range_type as phRangeType,
-        oxygen_tolerance as oxygenTolerance,
-        oxygen_tolerance_confidence as oxygenToleranceConfidence,
-        spore_formation as sporeFormation,
-        spore_formation_confidence as sporeFormationConfidence,
-        salt_type as saltType,
-        salt_growth as saltGrowth,
-        salt_optimum_min as saltOptimumMin,
-        salt_optimum_max as saltOptimumMax,
-        salt_growth_min as saltGrowthMin,
-        salt_growth_max as saltGrowthMax,
-        isolation_source_level_1 as isolationSourceLevel1,
-        isolation_source_level_2 as isolationSourceLevel2,
-        isolation_source_level_3 as isolationSourceLevel3,
-        sample_type as sampleType,
-        sampling_date as samplingDate,
-        geographic_location as geographicLocation,
-        country,
-        country_iso_3_code as countryIso3Code,
-        continent,
-        latitude,
-        longitude,
-        enrichment_culture as enrichmentCulture,
-        enrichment_culture_temperature as enrichmentCultureTemperature,
-        isolation_procedure as isolationProcedure,
-        genome_sequences_description as genomeSequencesDescription,
-        genome_sequences_assembly_level as genomeSequencesAssemblyLevel,
-        genome_sequences_insdc_accession as genomeSequencesInsdcAccession,
-        insdc_accession_link as insdcAccessionLink,
-        genome_sequences_bv_brc_accession as genomeSequencesBvBrcAccession,
-        bv_brc_accession_link as bvBrcAccessionLink,
-        genome_sequences_img_accession as genomeSequencesImgAccession,
-        img_accession_link as imgAccessionLink,
-        genome_sequences_ncbi_tax_id as genomeSequencesNcbiTaxId,
-        ncbi_tax_link_genome as ncbiTaxLinkGenome,
-        sequences_description_16s as sequencesDescription16s,
-        sequences_accession_16s as sequencesAccession16s,
-        sequences_length_16s as sequencesLength16s,
-        sequences_database_16s as sequencesDatabase16s,
-        sequences_ncbi_tax_id_16s as sequencesNcbiTaxId16s,
-        ncbi_tax_link_16s as ncbiTaxLink16s,
-        gc_content as gcContent,
-        gc_content_method as gcContentMethod
-        FROM microbial_strains_max
+            id, number, scientific_name, `dsm-number`, strain_number, type_strain,
+            domain, phylum, class, `order`, family, genus, species, full_scientific_name,
+            ph_optimum_min, ph_optimum_max, ph_growth_min, ph_growth_max, ph_range_type,
+            salt_optimum_min, salt_optimum_max, salt_growth_min, salt_growth_max,
+            isolation_source_level_1, isolation_source_level_2, isolation_source_level_3,
+            genome_sequences_insdc_accession, insdc_accession_link,
+            `Genome sequences Assembly level`
+        FROM microbial_strains_pro
         <where>
             <if test="scientificName != null and scientificName != ''">
                 AND scientific_name LIKE concat('%', #{scientificName}, '%')
@@ -118,24 +42,6 @@
             <if test="species != null and species != ''">
                 AND species LIKE concat('%', #{species}, '%')
             </if>
-            <if test="gramStain != null and gramStain != ''">
-                AND gram_stain LIKE concat('%', #{gramStain}, '%')
-            </if>
-            <if test="cellShape != null and cellShape != ''">
-                AND cell_shape LIKE concat('%', #{cellShape}, '%')
-            </if>
-            <if test="motility != null and motility != ''">
-                AND motility LIKE concat('%', #{motility}, '%')
-            </if>
-            <if test="oxygenTolerance != null and oxygenTolerance != ''">
-                AND oxygen_tolerance LIKE concat('%', #{oxygenTolerance}, '%')
-            </if>
-            <if test="country != null and country != ''">
-                AND country LIKE concat('%', #{country}, '%')
-            </if>
-            <if test="continent != null and continent != ''">
-                AND continent LIKE concat('%', #{continent}, '%')
-            </if>
             <if test="isolationSourceLevel1 != null and isolationSourceLevel1 != ''">
                 AND isolation_source_level_1 LIKE concat('%', #{isolationSourceLevel1}, '%')
             </if>
@@ -144,18 +50,6 @@
             </if>
             <if test="isolationSourceLevel3 != null and isolationSourceLevel3 != ''">
                 AND isolation_source_level_3 LIKE concat('%', #{isolationSourceLevel3}, '%')
-            </if>
-            <if test="sampleType != null and sampleType != ''">
-                AND sample_type LIKE concat('%', #{sampleType}, '%')
-            </if>
-            <if test="samplingDate != null and samplingDate != ''">
-                AND sampling_date LIKE concat('%', #{samplingDate}, '%')
-            </if>
-            <if test="geographicLocation != null and geographicLocation != ''">
-                AND geographic_location LIKE concat('%', #{geographicLocation}, '%')
-            </if>
-            <if test="countryIso3Code != null and countryIso3Code != ''">
-                AND country_iso_3_code LIKE concat('%', #{countryIso3Code}, '%')
             </if>
         </where>
         ORDER BY id ASC

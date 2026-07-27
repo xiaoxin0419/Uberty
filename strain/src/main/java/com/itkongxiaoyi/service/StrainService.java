@@ -1,7 +1,6 @@
 package com.itkongxiaoyi.service;
 
 import com.itkongxiaoyi.entity.PageBean;
-import com.itkongxiaoyi.entity.MicrobialStrainMax;
 import com.itkongxiaoyi.entity.StrainQueryParam;
 
 import java.util.List;

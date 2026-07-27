@@ -33,7 +33,7 @@ const closeAiChat = () => {
       <el-header class="header">
         <!-- 使用 router-link 包裹 Logo 和 标题 -->
         <router-link to="/index" class="logo-link">
-          <img src="@/assets/index.jpg" alt="StrainInfo Logo" class="main-logo" />
+          <img src="@/assets/index.jpg" alt="Uberty Logo" class="main-logo" />
           <span class="title">Uberty</span>
         </router-link>
         <!-- AI按钮 -->

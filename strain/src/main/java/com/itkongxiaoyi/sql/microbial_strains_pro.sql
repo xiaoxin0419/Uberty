@@ -1,0 +1,33 @@
+CREATE TABLE microbial_strains_pro
+(
+    id                                INT AUTO_INCREMENT PRIMARY KEY,
+    number                            VARCHAR(255)  NULL COMMENT '自己本库存的菌株编号',
+    scientific_name                   VARCHAR(255)  NULL COMMENT '菌株名称',
+    `dsm-number`                      INT           NULL COMMENT 'DSM的菌株编号',
+    strain_number                     VARCHAR(255)  NULL COMMENT '其他重要库中的菌株编号',
+    type_strain                       TINYINT       NULL COMMENT '是否为模式菌株（1是，0否）',
+    domain                            VARCHAR(100)  NULL COMMENT '域',
+    phylum                            VARCHAR(100)  NULL COMMENT '门',
+    class                             VARCHAR(100)  NULL COMMENT '纲',
+    `order`                           VARCHAR(100)  NULL COMMENT '目',
+    family                            VARCHAR(100)  NULL COMMENT '科',
+    genus                             VARCHAR(100)  NULL COMMENT '属',
+    species                           VARCHAR(100)  NULL COMMENT '种',
+    full_scientific_name              VARCHAR(255)  NULL COMMENT '完整科学名称',
+    ph_optimum_min                    DECIMAL(4, 2) NULL COMMENT '最佳pH最小值',
+    ph_optimum_max                    DECIMAL(4, 2) NULL COMMENT '最佳pH最大值',
+    ph_growth_min                     DECIMAL(4, 2) NULL COMMENT '生长pH范围最小值',
+    ph_growth_max                     DECIMAL(4, 2) NULL COMMENT '生长pH范围最大值',
+    ph_range_type                     VARCHAR(100)  NULL COMMENT 'pH耐受类型（如嗜碱菌、嗜酸菌）',
+    salt_optimum_min                  DECIMAL(5, 2) NULL COMMENT '最佳盐度最小值 (%, w/v)',
+    salt_optimum_max                  DECIMAL(5, 2) NULL COMMENT '最佳盐度最大值 (%, w/v)',
+    salt_growth_min                   DECIMAL(5, 2) NULL COMMENT '生长盐度范围最小值 (%, w/v)',
+    salt_growth_max                   DECIMAL(5, 2) NULL COMMENT '生长盐度范围最大值 (%, w/v)',
+    isolation_source_level_1          VARCHAR(100)  NULL COMMENT '一级分类来源',
+    isolation_source_level_2          VARCHAR(100)  NULL COMMENT '二级分类来源',
+    isolation_source_level_3          VARCHAR(100)  NULL COMMENT '三级分类来源',
+    genome_sequences_insdc_accession  VARCHAR(100)  NULL COMMENT 'INSDC登录号',
+    insdc_accession_link              VARCHAR(255)  NULL COMMENT 'INSDC登录号链接',
+    `Genome sequences Assembly level` VARCHAR(100)  NULL COMMENT '基因组序列组装水平'
+)
+COMMENT '菌株信息详情表' ROW_FORMAT = DYNAMIC;

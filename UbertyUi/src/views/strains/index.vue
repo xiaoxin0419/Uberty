@@ -1,653 +1,241 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-// Keep only the page query API
 import { queryPageApi } from '@/api/strain'
 
 const route = useRoute()
-
-// 1. Search form object - mapping to API parameter names
-const searchForm = ref({
-  scientificName: '',
-  strainNumber: '',
-  strainId: ''
-})
-
-// 2. Table display data
-const tableData = ref([])
-
-// 3. Pagination state
-const pagination = ref({
-  currentPage: 1,
-  pageSize: 10,
-  total: 0
-})
-
-// 4. Dialog state
+const loading = ref(false)
+const showAdvanced = ref(false)
 const dialogVisible = ref(false)
 const currentStrain = ref({})
-const activeTab = ref('basic')
+const rows = ref([])
+const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
+const filters = reactive({
+  scientificName: '',
+  strainNumber: '',
+  strainId: '',
+  domain: '',
+  phylum: '',
+  classField: '',
+  order: '',
+  family: '',
+  genus: '',
+  species: '',
+  isolationSourceLevel1: '',
+  isolationSourceLevel2: '',
+  isolationSourceLevel3: ''
+})
 
-// Lifecycle hook - trigger query on page load
-onMounted(() => {
-  // 检查 URL 查询参数，如果有则填充搜索表单
-  if (route.query.scientificName) {
-    searchForm.value.scientificName = route.query.scientificName
+const advancedFields = [
+  ['domain', 'Domain'],
+  ['phylum', 'Phylum'],
+  ['classField', 'Class'],
+  ['order', 'Order'],
+  ['family', 'Family'],
+  ['genus', 'Genus'],
+  ['species', 'Species'],
+  ['isolationSourceLevel1', 'Isolation source level 1'],
+  ['isolationSourceLevel2', 'Isolation source level 2'],
+  ['isolationSourceLevel3', 'Isolation source level 3']
+]
+
+const detailItems = computed(() => [
+  ['Strain ID', currentStrain.value.number],
+  ['Scientific name', currentStrain.value.scientificName],
+  ['Full scientific name', currentStrain.value.fullScientificName],
+  ['DSM number', currentStrain.value.dsmNumber],
+  ['Other strain number', currentStrain.value.strainNumber],
+  ['Type strain', currentStrain.value.typeStrain === 1 ? 'Yes' : currentStrain.value.typeStrain === 0 ? 'No' : null],
+  ['Domain', currentStrain.value.domain],
+  ['Phylum', currentStrain.value.phylum],
+  ['Class', currentStrain.value.classField],
+  ['Order', currentStrain.value.order],
+  ['Family', currentStrain.value.family],
+  ['Genus', currentStrain.value.genus],
+  ['Species', currentStrain.value.species],
+  ['Optimum pH', range(currentStrain.value.phOptimumMin, currentStrain.value.phOptimumMax)],
+  ['Growth pH', range(currentStrain.value.phGrowthMin, currentStrain.value.phGrowthMax)],
+  ['pH range type', currentStrain.value.phRangeType],
+  ['Optimum salinity (%)', range(currentStrain.value.saltOptimumMin, currentStrain.value.saltOptimumMax)],
+  ['Growth salinity (%)', range(currentStrain.value.saltGrowthMin, currentStrain.value.saltGrowthMax)],
+  ['Isolation source level 1', currentStrain.value.isolationSourceLevel1],
+  ['Isolation source level 2', currentStrain.value.isolationSourceLevel2],
+  ['Isolation source level 3', currentStrain.value.isolationSourceLevel3],
+  ['INSDC accession', currentStrain.value.genomeSequencesInsdcAccession],
+  ['Assembly level', currentStrain.value.genomeSequencesAssemblyLevel]
+])
+
+const range = (min, max) => {
+  if (min == null && max == null) return null
+  if (min == null) return `≤ ${max}`
+  if (max == null) return `≥ ${min}`
+  return `${min} – ${max}`
+}
+
+const queryPage = async () => {
+  loading.value = true
+  try {
+    const params = { page: pagination.page, pageSize: pagination.pageSize }
+    Object.entries(filters).forEach(([key, value]) => {
+      const normalized = value.trim()
+      if (normalized) params[key] = normalized
+    })
+    const result = await queryPageApi(params)
+    if (result.code) {
+      rows.value = result.data.rows
+      pagination.total = result.data.total
+    }
+  } finally {
+    loading.value = false
   }
+}
+
+const reset = () => {
+  Object.keys(filters).forEach(key => { filters[key] = '' })
+  pagination.page = 1
+  queryPage()
+}
+
+const openDetails = (row) => {
+  currentStrain.value = row
+  dialogVisible.value = true
+}
+
+onMounted(() => {
+  filters.scientificName = String(route.query.scientificName || '')
+  showAdvanced.value = route.path !== '/strains'
   queryPage()
 })
 
-// --- Logic Functions ---
-
-// Execute paginated conditional query
-const queryPage = async () => {
-  const result = await queryPageApi(
-    searchForm.value.scientificName,
-    searchForm.value.strainNumber,
-    searchForm.value.strainId,
-    pagination.value.currentPage,
-    pagination.value.pageSize
-  );
-
-  if (result.code) {
-    tableData.value = result.data.rows
-    pagination.value.total = result.data.total
-  }
-}
-
-// Handle change in records per page
-const handleSizeChange = (pageSize) => {
-  pagination.value.pageSize = pageSize
-  queryPage()
-}
-
-// Handle change in current page number
-const handleCurrentChange = (page) => {
-  pagination.value.currentPage = page
-  queryPage()
-}
-
-// Clear search bar and re-query
-const clear = () => {
-  searchForm.value = { scientificName: '', strainNumber: '', strainId: '' }
-  queryPage()
-}
-
-// Open detail dialog
-const openDetailDialog = (row) => {
-  currentStrain.value = { ...row }
-  activeTab.value = 'basic'
-  dialogVisible.value = true
-}
+watch(() => route.path, path => {
+  showAdvanced.value = path !== '/strains'
+})
 </script>
 
 <template>
-  <div class="container">
-    <!-- Top Title -->
-    <div id="title">Strain Information Query</div>
-    <br>
+  <div class="strain-page">
+    <div class="page-title">
+      <div>
+        <h1>Strain Search</h1>
+        <p>Data source: microbial_strains_pro</p>
+      </div>
+      <div class="actions">
+        <el-button @click="showAdvanced = !showAdvanced">
+          {{ showAdvanced ? 'Hide advanced filters' : 'Advanced filters' }}
+        </el-button>
+        <el-button tag="a" type="success" href="/api/strain/export">Export Excel</el-button>
+      </div>
+    </div>
 
-    <!-- Conditional Search Form -->
-    <el-form :inline="true" :model="searchForm" class="search-form">
-      <el-form-item label="Scientific Name">
-        <el-input 
-          v-model="searchForm.scientificName" 
-          placeholder="Enter scientific name" 
-          clearable 
-          @keyup.enter="queryPage" 
-        />
-      </el-form-item>
-      
-      <el-form-item label="Strain Number">
-        <el-input 
-          v-model="searchForm.strainNumber" 
-          placeholder="Enter strain number" 
-          clearable 
-          @keyup.enter="queryPage" 
-        />
-      </el-form-item>
-      
-      <el-form-item label="Strain ID">
-        <el-input 
-          v-model="searchForm.strainId" 
-          placeholder="Enter Strain ID" 
-          clearable 
-          @keyup.enter="queryPage" 
-        />
-      </el-form-item>
+    <el-card shadow="never" class="search-card">
+      <el-form :inline="true">
+        <el-form-item label="Scientific name">
+          <el-input v-model="filters.scientificName" clearable @keyup.enter="queryPage" />
+        </el-form-item>
+        <el-form-item label="Strain number">
+          <el-input v-model="filters.strainNumber" clearable @keyup.enter="queryPage" />
+        </el-form-item>
+        <el-form-item label="Strain ID">
+          <el-input v-model="filters.strainId" clearable @keyup.enter="queryPage" />
+        </el-form-item>
+        <template v-if="showAdvanced">
+          <el-form-item v-for="[key, label] in advancedFields" :key="key" :label="label">
+            <el-input v-model="filters[key]" clearable @keyup.enter="queryPage" />
+          </el-form-item>
+        </template>
+        <el-form-item>
+          <el-button type="primary" @click="pagination.page = 1; queryPage()">Search</el-button>
+          <el-button @click="reset">Reset</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
 
-      <el-form-item>
-        <el-button type="primary" @click="queryPage">Search</el-button>
-        <el-button type="info" @click="clear">Reset</el-button>
-      </el-form-item>
-    </el-form>
-    
-    <!-- Data List Table -->
-    <el-table :data="tableData" border style="width: 100%" stripe>
-      <el-table-column type="index" label="No." width="70" align="center"/>
-      
-      <!-- Strain ID (Own strain number) -->
-      <el-table-column prop="number" label="Strain ID" align="center" width="120" />
-      
-      <!-- Strain Number (Other database strain number) -->
-      <el-table-column prop="strainNumber" label="Strain Number" align="center" width="160" />
-      
-      <!-- Scientific Name -->
-      <el-table-column prop="scientificName" label="Scientific Name" align="center" min-width="180" />
-      
-      <!-- Domain -->
-      <el-table-column prop="domain" label="Domain" align="center" width="120" />
-      
-      <!-- Phylum -->
-      <el-table-column prop="phylum" label="Phylum" align="center" width="120" />
-      
-      <!-- Class -->
-      <el-table-column prop="classField" label="Class" align="center" width="120" />
-      
-      <!-- Order -->
-      <el-table-column prop="order" label="Order" align="center" width="120" />
-      
-      <!-- Family -->
-      <el-table-column prop="family" label="Family" align="center" width="120" />
-      
-      <!-- Genus -->
-      <el-table-column prop="genus" label="Genus" align="center" width="120" />
-      
-      <!-- Species -->
-      <el-table-column prop="species" label="Species" align="center" width="120" />
-
-      <!-- Action -->
-      <el-table-column label="Action" align="center" width="120">
-        <template #default="scope">
-          <el-button 
-            type="primary" 
-            size="small" 
-            @click="openDetailDialog(scope.row)"
-          >
-            View Details
-          </el-button>
+    <el-table v-loading="loading" :data="rows" border stripe>
+      <el-table-column prop="number" label="Strain ID" min-width="120" />
+      <el-table-column prop="scientificName" label="Scientific name" min-width="190" />
+      <el-table-column prop="strainNumber" label="Strain number" min-width="150" />
+      <el-table-column prop="domain" label="Domain" min-width="110" />
+      <el-table-column prop="phylum" label="Phylum" min-width="130" />
+      <el-table-column prop="classField" label="Class" min-width="130" />
+      <el-table-column prop="genus" label="Genus" min-width="130" />
+      <el-table-column prop="species" label="Species" min-width="130" />
+      <el-table-column fixed="right" label="Action" width="110">
+        <template #default="{ row }">
+          <el-button link type="primary" @click="openDetails(row)">Details</el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <br>
-
-    <!-- Pagination -->
     <el-pagination
-      v-model:current-page="pagination.currentPage"
+      v-model:current-page="pagination.page"
       v-model:page-size="pagination.pageSize"
       :page-sizes="[10, 20, 50, 100]"
-      layout="total, sizes, prev, pager, next, jumper"
       :total="pagination.total"
-      @size-change="handleSizeChange"
-      @current-change="handleCurrentChange"
+      layout="total, sizes, prev, pager, next, jumper"
+      @size-change="pagination.page = 1; queryPage()"
+      @current-change="queryPage"
     />
 
-    <!-- Detail Dialog -->
-    <el-dialog
-      v-model="dialogVisible"
-      title="Strain Details"
-      width="90%"
-      :close-on-click-modal="false"
-    >
-      <el-scrollbar height="700px">
-        <!-- Basic Info Card -->
-        <el-card class="mb-4" shadow="hover">
-          <template #header>
-            <div class="card-header">
-              <span>Basic Information</span>
-            </div>
-          </template>
-          <el-row :gutter="20">
-            <el-col :span="8">
-              <el-descriptions :column="1" border>
-                <el-descriptions-item label="Strain ID">
-                  {{ currentStrain.strainNumber || '-' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="Strain Name">
-                  {{ currentStrain.scientificName || '-' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="Full Scientific Name">
-                  {{ currentStrain.fullScientificName || '-' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="Type Strain">
-                  {{ currentStrain.typeStrain === 1 ? 'Yes' : (currentStrain.typeStrain === 0 ? 'No' : '-') }}
-                </el-descriptions-item>
-              </el-descriptions>
-            </el-col>
-            <el-col :span="8">
-              <el-descriptions :column="1" border>
-                <el-descriptions-item label="Domain">
-                  {{ currentStrain.domain || '-' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="Phylum">
-                  {{ currentStrain.phylum || '-' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="Class">
-                  {{ currentStrain.classField || '-' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="Order">
-                  {{ currentStrain.order || '-' }}
-                </el-descriptions-item>
-              </el-descriptions>
-            </el-col>
-            <el-col :span="8">
-              <el-descriptions :column="1" border>
-                <el-descriptions-item label="Family">
-                  {{ currentStrain.family || '-' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="Genus">
-                  {{ currentStrain.genus || '-' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="Species">
-                  {{ currentStrain.species || '-' }}
-                </el-descriptions-item>
-              </el-descriptions>
-            </el-col>
-          </el-row>
-        </el-card>
-
-        <!-- Tabs for Detailed Information -->
-        <el-tabs v-model="activeTab" class="strain-tabs">
-          <!-- Morphology Tab -->
-          <el-tab-pane label="Morphology" name="morphology">
-            <el-card shadow="hover">
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="Gram Stain">
-                      {{ currentStrain.gramStain || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Cell Length">
-                      {{ currentStrain.cellLengthMin !== undefined && currentStrain.cellLengthMax !== undefined ? currentStrain.cellLengthMin + '-' + currentStrain.cellLengthMax + ' μm' : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Cell Width">
-                      {{ currentStrain.cellWidthMin !== undefined && currentStrain.cellWidthMax !== undefined ? currentStrain.cellWidthMin + '-' + currentStrain.cellWidthMax + ' μm' : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Cell Shape">
-                      {{ currentStrain.cellShape || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Motility">
-                      <span v-if="currentStrain.motility === 1 || currentStrain.motility === 0">
-                        {{ currentStrain.motility === 1 ? 'Yes' : 'No' }}
-                        <span v-if="currentStrain.motilityConfidence" style="color: #909399; font-size: 12px; margin-left: 8px;">
-                          (Confidence: {{ currentStrain.motilityConfidence.toFixed(1) }}%)
-                          <el-tag size="small" type="info" style="margin-left: 4px;">AI</el-tag>
-                        </span>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Flagellum Arrangement">
-                      {{ currentStrain.flagellumArrangement || '-' }}
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-                <el-col :span="12">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="Colony Size">
-                      {{ currentStrain.colonySizeMin !== undefined && currentStrain.colonySizeMax !== undefined ? currentStrain.colonySizeMin + '-' + currentStrain.colonySizeMax + ' mm' : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Colony Color">
-                      {{ currentStrain.colonyColor || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Colony Shape">
-                      {{ currentStrain.colonyShape || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Incubation Period">
-                      {{ currentStrain.incubationPeriod || '-' }}
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-              </el-row>
-            </el-card>
-          </el-tab-pane>
-
-          <!-- Growth Conditions Tab -->
-          <el-tab-pane label="Growth Conditions" name="growth">
-            <el-card shadow="hover">
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="Medium Name">
-                      {{ currentStrain.mediumName || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Medium Growth">
-                      {{ currentStrain.mediumGrowth === 1 || currentStrain.mediumGrowth === 'yes' ? 'Yes' : (currentStrain.mediumGrowth === 0 || currentStrain.mediumGrowth === 'no' ? 'No' : '-') }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Temperature Growth">
-                      {{ currentStrain.tempGrowth === 1 || currentStrain.tempGrowth === 'positive' ? 'Positive' : (currentStrain.tempGrowth === 0 || currentStrain.tempGrowth === 'negative' ? 'Negative' : '-') }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Optimum Temperature">
-                      {{ currentStrain.tempOptimumMin ? currentStrain.tempOptimumMin + ' °C' : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Growth Temperature Range">
-                      {{ currentStrain.tempGrowthMin !== undefined && currentStrain.tempGrowthMax !== undefined ? currentStrain.tempGrowthMin + '-' + currentStrain.tempGrowthMax + ' °C' : '-' }}
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-                <el-col :span="12">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="pH Ability">
-                      {{ currentStrain.phAbility === 1 || currentStrain.phAbility === 'positive' ? 'Positive' : (currentStrain.phAbility === 0 || currentStrain.phAbility === 'negative' ? 'Negative' : '-') }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Optimum pH">
-                      {{ currentStrain.phOptimumMin !== undefined && currentStrain.phOptimumMax !== undefined ? parseFloat(currentStrain.phOptimumMin).toFixed(1) + '-' + parseFloat(currentStrain.phOptimumMax).toFixed(1) : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Growth pH Range">
-                      {{ currentStrain.phGrowthMin !== undefined && currentStrain.phGrowthMax !== undefined ? parseFloat(currentStrain.phGrowthMin).toFixed(1) + '-' + parseFloat(currentStrain.phGrowthMax).toFixed(1) : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="pH Range Type">
-                      {{ currentStrain.phRangeType || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Oxygen Tolerance">
-                      <span v-if="currentStrain.oxygenTolerance">
-                        {{ currentStrain.oxygenTolerance }}
-                        <span v-if="currentStrain.oxygenToleranceConfidence" style="color: #909399; font-size: 12px; margin-left: 8px;">
-                          (Confidence: {{ currentStrain.oxygenToleranceConfidence.toFixed(1) }}%)
-                          <el-tag size="small" type="info" style="margin-left: 4px;">AI</el-tag>
-                        </span>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Spore Formation">
-                      <span v-if="currentStrain.sporeFormation === 1 || currentStrain.sporeFormation === 0">
-                        {{ currentStrain.sporeFormation === 1 ? 'Yes' : 'No' }}
-                        <span v-if="currentStrain.sporeFormationConfidence" style="color: #909399; font-size: 12px; margin-left: 8px;">
-                          (Confidence: {{ currentStrain.sporeFormationConfidence.toFixed(1) }}%)
-                          <el-tag size="small" type="info" style="margin-left: 4px;">AI</el-tag>
-                        </span>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-              </el-row>
-              <el-row :gutter="20" class="mt-4">
-                <el-col :span="24">
-                  <el-descriptions :column="3" border>
-                    <el-descriptions-item label="Salt Type">
-                      {{ currentStrain.saltType || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Salt Growth">
-                      {{ currentStrain.saltGrowth === 1 || currentStrain.saltGrowth === 'positive' ? 'Positive' : (currentStrain.saltGrowth === 0 || currentStrain.saltGrowth === 'negative' ? 'Negative' : '-') }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Optimum Salt">
-                      {{ currentStrain.saltOptimumMin !== undefined && currentStrain.saltOptimumMax !== undefined ? currentStrain.saltOptimumMin + '-' + currentStrain.saltOptimumMax + ' % (w/v)' : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Growth Salt">
-                      {{ currentStrain.saltGrowthMin !== undefined && currentStrain.saltGrowthMax !== undefined ? currentStrain.saltGrowthMin + '-' + currentStrain.saltGrowthMax + ' % (w/v)' : '-' }}
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-              </el-row>
-            </el-card>
-          </el-tab-pane>
-
-          <!-- Isolation & Location Tab -->
-          <el-tab-pane label="Isolation & Location" name="isolation">
-            <el-card shadow="hover">
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="Isolation Source Level 1">
-                      {{ currentStrain.isolationSourceLevel1 || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Isolation Source Level 2">
-                      {{ currentStrain.isolationSourceLevel2 || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Isolation Source Level 3">
-                      {{ currentStrain.isolationSourceLevel3 || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Sample Type">
-                      {{ currentStrain.sampleType || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Sampling Date">
-                      {{ currentStrain.samplingDate || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Isolation Procedure">
-                      {{ currentStrain.isolationProcedure || '-' }}
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-                <el-col :span="12">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="Geographic Location">
-                      {{ currentStrain.geographicLocation || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Country">
-                      {{ currentStrain.country || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Country ISO 3 Code">
-                      {{ currentStrain.countryIso3Code || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Continent">
-                      {{ currentStrain.continent || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Latitude">
-                      {{ currentStrain.latitude || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Longitude">
-                      {{ currentStrain.longitude || '-' }}
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-              </el-row>
-            </el-card>
-          </el-tab-pane>
-
-          <!-- Genomic Information Tab -->
-          <el-tab-pane label="Genomic Information" name="genomic">
-            <el-card shadow="hover">
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="Genome Sequences Description">
-                      {{ currentStrain.genomeSequencesDescription || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="Genome Sequences Assembly Level">
-                      {{ currentStrain.genomeSequencesAssemblyLevel || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="INSDC Accession">
-                      <span v-if="currentStrain.genomeSequencesInsdcAccession">
-                        {{ currentStrain.genomeSequencesInsdcAccession.trim().replace(/\s+/g, ' ') }}
-                        <a v-if="currentStrain.insdcAccessionLink" :href="currentStrain.insdcAccessionLink" target="_blank" style="color: #409eff; margin-left: 8px;">
-                          <el-icon><Link /></el-icon> Link
-                        </a>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                    <el-descriptions-item label="BV-BRC Accession">
-                      <span v-if="currentStrain.genomeSequencesBvBrcAccession">
-                        {{ currentStrain.genomeSequencesBvBrcAccession }}
-                        <a v-if="currentStrain.bvBrcAccessionLink" :href="currentStrain.bvBrcAccessionLink" target="_blank" style="color: #409eff; margin-left: 8px;">
-                          <el-icon><Link /></el-icon> Link
-                        </a>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                    <el-descriptions-item label="IMG Accession">
-                      <span v-if="currentStrain.genomeSequencesImgAccession">
-                        {{ currentStrain.genomeSequencesImgAccession }}
-                        <a v-if="currentStrain.imgAccessionLink" :href="currentStrain.imgAccessionLink" target="_blank" style="color: #409eff; margin-left: 8px;">
-                          <el-icon><Link /></el-icon> Link
-                        </a>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                    <el-descriptions-item label="NCBI Tax ID (Genome)">
-                      <span v-if="currentStrain.genomeSequencesNcbiTaxId">
-                        {{ currentStrain.genomeSequencesNcbiTaxId }}
-                        <a v-if="currentStrain.ncbiTaxLinkGenome" :href="currentStrain.ncbiTaxLinkGenome" target="_blank" style="color: #409eff; margin-left: 8px;">
-                          <el-icon><Link /></el-icon> Link
-                        </a>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-                <el-col :span="12">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="GC Content">
-                      {{ currentStrain.gcContent || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="GC Content Method">
-                      {{ currentStrain.gcContentMethod ? currentStrain.gcContentMethod.trim() : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="16S Sequences Description">
-                      {{ currentStrain.sequencesDescription16s || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="16S Sequences Accession">
-                      {{ currentStrain.sequencesAccession16s ? currentStrain.sequencesAccession16s.trim() : '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="16S Sequences Length">
-                      {{ currentStrain.sequencesLength16s || '-' }}
-                    </el-descriptions-item>
-                    <el-descriptions-item label="16S Sequences Database">
-                      <span v-if="currentStrain.sequencesDatabase16s">
-                        <a :href="currentStrain.sequencesDatabase16s" target="_blank" style="color: #409eff;">
-                          <el-icon><Link /></el-icon> Link
-                        </a>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                    <el-descriptions-item label="NCBI Tax ID (16S)">
-                      <span v-if="currentStrain.sequencesNcbiTaxId16s">
-                        {{ currentStrain.sequencesNcbiTaxId16s }}
-                        <a v-if="currentStrain.ncbiTaxLink16s" :href="currentStrain.ncbiTaxLink16s" target="_blank" style="color: #409eff; margin-left: 8px;">
-                          <el-icon><Link /></el-icon> Link
-                        </a>
-                      </span>
-                      <span v-else>-</span>
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </el-col>
-              </el-row>
-            </el-card>
-          </el-tab-pane>
-        </el-tabs>
-      </el-scrollbar>
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="dialogVisible = false">Close</el-button>
-        </span>
-      </template>
+    <el-dialog v-model="dialogVisible" title="Strain details" width="760px">
+      <el-descriptions :column="2" border>
+        <el-descriptions-item
+          v-for="[label, value] in detailItems"
+          :key="label"
+          :label="label"
+        >
+          <a
+            v-if="label === 'INSDC accession' && currentStrain.insdcAccessionLink && value"
+            :href="currentStrain.insdcAccessionLink"
+            target="_blank"
+            rel="noopener noreferrer"
+          >{{ value }}</a>
+          <span v-else>{{ value ?? '-' }}</span>
+        </el-descriptions-item>
+      </el-descriptions>
     </el-dialog>
   </div>
 </template>
 
-
 <style scoped>
-.container {
-  padding: 20px;
-}
-
-#title {
-  font-size: 24px;
-  font-weight: bold;
-  color: #333;
-  border-left: 4px solid #409eff; /* Left blue decorative bar */
-  padding-left: 15px;
-  margin-bottom: 20px;
-}
-
-.search-form {
-  background-color: #f9f9f9;
-  padding: 20px;
-  border-radius: 8px;
-  margin-bottom: 24px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-/* Header styling */
-:deep(.el-table__header) {
-  background-color: #f5f7fa;
-}
-
-/* Dialog styling */
-:deep(.el-dialog__body) {
+.strain-page {
   padding: 24px;
 }
 
-:deep(.el-dialog__header) {
-  border-bottom: 1px solid #e4e7ed;
-  margin-bottom: 20px;
-}
-
-:deep(.el-dialog__title) {
-  font-size: 18px;
-  font-weight: bold;
-  color: #333;
-}
-
-.dialog-footer {
-  text-align: right;
-}
-
-/* Card styling */
-.card-header {
+.page-title {
   display: flex;
   align-items: center;
-  font-size: 16px;
-  font-weight: bold;
-  color: #333;
-}
-
-.mb-4 {
+  justify-content: space-between;
+  gap: 20px;
   margin-bottom: 20px;
 }
 
-.mt-4 {
-  margin-top: 20px;
+h1 {
+  margin: 0 0 6px;
 }
 
-/* Tabs styling */
-.strain-tabs {
-  margin-top: 20px;
+.page-title p {
+  margin: 0;
+  color: #909399;
 }
 
-:deep(.el-tabs__header) {
-  margin-bottom: 20px;
+.actions {
+  display: flex;
+  gap: 8px;
 }
 
-:deep(.el-tabs__item) {
-  font-size: 14px;
-  font-weight: 500;
+.search-card {
+  margin-bottom: 18px;
 }
 
-:deep(.el-tabs__active-bar) {
-  background-color: #409eff;
+.el-pagination {
+  justify-content: flex-end;
+  margin-top: 18px;
 }
 
-/* Descriptions styling */
-:deep(.el-descriptions__label) {
-  font-weight: 500;
-  color: #606266;
-}
-
-:deep(.el-descriptions__content) {
-  color: #303133;
-}
-
-/* Scrollbar styling */
-:deep(.el-scrollbar__wrap) {
-  scrollbar-width: thin;
-}
-
-:deep(.el-scrollbar__wrap::-webkit-scrollbar) {
-  width: 6px;
-}
-
-:deep(.el-scrollbar__wrap::-webkit-scrollbar-track) {
-  background: #f1f1f1;
-  border-radius: 3px;
-}
-
-:deep(.el-scrollbar__wrap::-webkit-scrollbar-thumb) {
-  background: #c1c1c1;
-  border-radius: 3px;
-}
-
-:deep(.el-scrollbar__wrap::-webkit-scrollbar-thumb:hover) {
-  background: #a8a8a8;
+@media (max-width: 720px) {
+  .page-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 </style>

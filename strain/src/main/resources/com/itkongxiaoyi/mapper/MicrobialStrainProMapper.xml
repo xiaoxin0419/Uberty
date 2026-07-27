@@ -37,4 +37,30 @@
     <select id="findAll" resultMap="BaseResultMap">
         select * from microbial_strains_pro
     </select>
+
+    <insert id="batchInsert">
+        INSERT INTO microbial_strains_pro (
+            number, scientific_name, `dsm-number`, strain_number, type_strain,
+            domain, phylum, class, `order`, family, genus, species, full_scientific_name,
+            ph_optimum_min, ph_optimum_max, ph_growth_min, ph_growth_max, ph_range_type,
+            salt_optimum_min, salt_optimum_max, salt_growth_min, salt_growth_max,
+            isolation_source_level_1, isolation_source_level_2, isolation_source_level_3,
+            genome_sequences_insdc_accession, insdc_accession_link,
+            `Genome sequences Assembly level`
+        ) VALUES
+        <foreach collection="strains" item="strain" separator=",">
+            (
+                #{strain.number}, #{strain.scientificName}, #{strain.dsmNumber},
+                #{strain.strainNumber}, #{strain.typeStrain}, #{strain.domain},
+                #{strain.phylum}, #{strain.classField}, #{strain.order}, #{strain.family},
+                #{strain.genus}, #{strain.species}, #{strain.fullScientificName},
+                #{strain.phOptimumMin}, #{strain.phOptimumMax}, #{strain.phGrowthMin},
+                #{strain.phGrowthMax}, #{strain.phRangeType}, #{strain.saltOptimumMin},
+                #{strain.saltOptimumMax}, #{strain.saltGrowthMin}, #{strain.saltGrowthMax},
+                #{strain.isolationSourceLevel1}, #{strain.isolationSourceLevel2},
+                #{strain.isolationSourceLevel3}, #{strain.genomeSequencesInsdcAccession},
+                #{strain.insdcAccessionLink}, #{strain.genomeSequencesAssemblyLevel}
+            )
+        </foreach>
+    </insert>
 </mapper>

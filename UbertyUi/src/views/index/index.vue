@@ -1,10 +1,9 @@
 <script setup>
 /**
- * StrainInfo 首页组件
+ * Uberty 首页组件
  */
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import Dashboard from './dashboard.vue'
 
 const router = useRouter()
 
@@ -106,7 +105,6 @@ const handleHeroKeyup = (event) => {
     </section>
 
     <!-- 4. Dashboard 图表部分 -->
-    <Dashboard />
 
   </div>
 </template>
