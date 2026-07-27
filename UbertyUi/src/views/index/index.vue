@@ -79,7 +79,14 @@ const openModule = (path) => {
         </button>
       </article>
 
-      <article class="module-card syncom-card is-disabled" aria-disabled="true">
+      <article
+        class="module-card syncom-card"
+        tabindex="0"
+        role="link"
+        aria-label="Open SynCom Designer"
+        @click="openModule('/syncom')"
+        @keyup.enter="openModule('/syncom')"
+      >
         <div class="module-icon">
           <el-icon><Cpu /></el-icon>
         </div>
@@ -87,7 +94,7 @@ const openModule = (path) => {
           <span class="module-number">02</span>
           <div class="title-row">
             <h3>Syncom</h3>
-            <span class="status-pill">Coming Soon</span>
+            <span class="status-pill">New</span>
           </div>
           <div class="short-line"></div>
           <p>Synthetic community recommendations powered by intelligent matching.</p>
@@ -96,9 +103,9 @@ const openModule = (path) => {
             <span>Compatibility Analysis</span>
           </div>
         </div>
-        <span class="card-arrow muted" aria-hidden="true">
+        <button class="card-arrow" type="button" aria-label="Open SynCom Designer">
           <el-icon><Right /></el-icon>
-        </span>
+        </button>
       </article>
 
       <article

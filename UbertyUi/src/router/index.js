@@ -6,6 +6,7 @@ import Contact from '@/views/contact/index.vue';
 import Statistics from '@/views/statistics/index.vue';
 import Registry from '@/views/registry/index.vue';
 import RestApi from '@/views/restapi/index.vue';
+import Syncom from '@/views/syncom/index.vue';
 import Layout from '@/views/layout/index.vue';
 
 const routes = [
@@ -17,6 +18,7 @@ const routes = [
       { path: '/strains', component: Strains },
       { path: '/strains/advanced-search', redirect: '/strains' },
       { path: '/strains/isolation-source-search', redirect: '/strains' },
+      { path: '/syncom', component: Syncom },
       { path: '/restapi', component: RestApi },
       { path: '/registry', component: Registry },
       { path: '/statistics', component: Statistics },

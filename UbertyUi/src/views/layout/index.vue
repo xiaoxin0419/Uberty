@@ -52,10 +52,9 @@ const isHome = computed(() => route.path === '/index' || route.path === '/')
             <el-icon><Coin /></el-icon>
             <span>Strain Data Center</span>
           </el-menu-item>
-          <el-menu-item index="/syncom" disabled>
+          <el-menu-item index="/syncom">
             <el-icon><Cpu /></el-icon>
             <span>Syncom</span>
-            <small>Coming Soon</small>
           </el-menu-item>
           <el-menu-item index="/restapi">
             <el-icon><Connection /></el-icon>
