@@ -7,6 +7,8 @@
             domain, phylum, class, `order`, family, genus, species, full_scientific_name,
             ph_optimum_min, ph_optimum_max, ph_growth_min, ph_growth_max, ph_range_type,
             salt_optimum_min, salt_optimum_max, salt_growth_min, salt_growth_max,
+            iaa_production, phosphate_solubilization, nitrogen_fixation,
+            eps_production, acc_deaminase,
             isolation_source_level_1, isolation_source_level_2, isolation_source_level_3,
             genome_sequences_insdc_accession, insdc_accession_link,
             `Genome sequences Assembly level`

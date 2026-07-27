@@ -9,5 +9,6 @@ import java.util.List;
 @Mapper
 public interface MicrobialStrainProMapper {
     List<MicrobialStrainPro> findAll();
+    int findMaxNumericNumber();
     int batchInsert(@Param("strains") List<MicrobialStrainPro> strains);
 }

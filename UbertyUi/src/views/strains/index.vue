@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { queryPageApi } from '@/api/strain'
+import { ElMessage } from 'element-plus'
+import { importExcelApi, queryPageApi } from '@/api/strain'
 
 const route = useRoute()
 const loading = ref(false)
+const importing = ref(false)
 const showAdvanced = ref(false)
 const dialogVisible = ref(false)
 const currentStrain = ref({})
@@ -58,6 +60,11 @@ const detailItems = computed(() => [
   ['pH range type', currentStrain.value.phRangeType],
   ['Optimum salinity (%)', range(currentStrain.value.saltOptimumMin, currentStrain.value.saltOptimumMax)],
   ['Growth salinity (%)', range(currentStrain.value.saltGrowthMin, currentStrain.value.saltGrowthMax)],
+  ['IAA production (μg/mL)', currentStrain.value.iaaProduction],
+  ['Phosphate solubilization (μg/mL)', currentStrain.value.phosphateSolubilization],
+  ['Nitrogen fixation (μmol C₂H₄/h/mg protein)', currentStrain.value.nitrogenFixation],
+  ['EPS production (mg/L)', currentStrain.value.epsProduction],
+  ['ACC deaminase (μmol α-KB/h/mg protein)', currentStrain.value.accDeaminase],
   ['Isolation source level 1', currentStrain.value.isolationSourceLevel1],
   ['Isolation source level 2', currentStrain.value.isolationSourceLevel2],
   ['Isolation source level 3', currentStrain.value.isolationSourceLevel3],
@@ -96,6 +103,20 @@ const reset = () => {
   queryPage()
 }
 
+const importExcel = async ({ file }) => {
+  importing.value = true
+  try {
+    const result = await importExcelApi(file)
+    if (result.code === 200) {
+      ElMessage.success(`${result.data} strain records imported successfully`)
+      pagination.page = 1
+      await queryPage()
+    }
+  } finally {
+    importing.value = false
+  }
+}
+
 const openDetails = (row) => {
   currentStrain.value = row
   dialogVisible.value = true
@@ -120,6 +141,14 @@ watch(() => route.path, path => {
         <p>Data source: microbial_strains_pro</p>
       </div>
       <div class="actions">
+        <el-upload
+          accept=".xlsx,.xls"
+          :show-file-list="false"
+          :http-request="importExcel"
+          :disabled="importing"
+        >
+          <el-button :loading="importing">Import Excel</el-button>
+        </el-upload>
         <el-button @click="showAdvanced = !showAdvanced">
           {{ showAdvanced ? 'Hide advanced filters' : 'Advanced filters' }}
         </el-button>

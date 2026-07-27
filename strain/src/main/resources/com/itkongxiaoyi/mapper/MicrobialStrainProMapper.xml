@@ -26,6 +26,11 @@
         <result column="salt_optimum_max" property="saltOptimumMax"/>
         <result column="salt_growth_min" property="saltGrowthMin"/>
         <result column="salt_growth_max" property="saltGrowthMax"/>
+        <result column="iaa_production" property="iaaProduction"/>
+        <result column="phosphate_solubilization" property="phosphateSolubilization"/>
+        <result column="nitrogen_fixation" property="nitrogenFixation"/>
+        <result column="eps_production" property="epsProduction"/>
+        <result column="acc_deaminase" property="accDeaminase"/>
         <result column="isolation_source_level_1" property="isolationSourceLevel1"/>
         <result column="isolation_source_level_2" property="isolationSourceLevel2"/>
         <result column="isolation_source_level_3" property="isolationSourceLevel3"/>
@@ -38,12 +43,27 @@
         select * from microbial_strains_pro
     </select>
 
+    <select id="findMaxNumericNumber" resultType="int">
+        SELECT COALESCE(
+            MAX(
+                CASE
+                    WHEN number REGEXP '^[0-9]+$' THEN CAST(number AS UNSIGNED)
+                    ELSE 0
+                END
+            ),
+            0
+        )
+        FROM microbial_strains_pro
+    </select>
+
     <insert id="batchInsert">
         INSERT INTO microbial_strains_pro (
             number, scientific_name, `dsm-number`, strain_number, type_strain,
             domain, phylum, class, `order`, family, genus, species, full_scientific_name,
             ph_optimum_min, ph_optimum_max, ph_growth_min, ph_growth_max, ph_range_type,
             salt_optimum_min, salt_optimum_max, salt_growth_min, salt_growth_max,
+            iaa_production, phosphate_solubilization, nitrogen_fixation,
+            eps_production, acc_deaminase,
             isolation_source_level_1, isolation_source_level_2, isolation_source_level_3,
             genome_sequences_insdc_accession, insdc_accession_link,
             `Genome sequences Assembly level`
@@ -57,6 +77,8 @@
                 #{strain.phOptimumMin}, #{strain.phOptimumMax}, #{strain.phGrowthMin},
                 #{strain.phGrowthMax}, #{strain.phRangeType}, #{strain.saltOptimumMin},
                 #{strain.saltOptimumMax}, #{strain.saltGrowthMin}, #{strain.saltGrowthMax},
+                #{strain.iaaProduction}, #{strain.phosphateSolubilization},
+                #{strain.nitrogenFixation}, #{strain.epsProduction}, #{strain.accDeaminase},
                 #{strain.isolationSourceLevel1}, #{strain.isolationSourceLevel2},
                 #{strain.isolationSourceLevel3}, #{strain.genomeSequencesInsdcAccession},
                 #{strain.insdcAccessionLink}, #{strain.genomeSequencesAssemblyLevel}

@@ -33,6 +33,11 @@ public class MicrobialStrainPro {
     private BigDecimal saltOptimumMax;
     private BigDecimal saltGrowthMin;
     private BigDecimal saltGrowthMax;
+    private BigDecimal iaaProduction;
+    private BigDecimal phosphateSolubilization;
+    private BigDecimal nitrogenFixation;
+    private BigDecimal epsProduction;
+    private BigDecimal accDeaminase;
     private String isolationSourceLevel1;
     private String isolationSourceLevel2;
     private String isolationSourceLevel3;

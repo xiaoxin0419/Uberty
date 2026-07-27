@@ -19,17 +19,30 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class MicrobialStrainProServiceImpl implements MicrobialStrainProService {
-    private static final int COLUMN_COUNT = 28;
+    /**
+     * Import/export workbook layout. The internal number, database id, DSM number
+     * and type-strain flag are intentionally not workbook columns.
+     */
+    private static final int COLUMN_COUNT = 30;
     private static final int BATCH_SIZE = 500;
+    private static final Pattern DSM_NUMBER_PATTERN =
+            Pattern.compile("(?i)(?:^|[\\s,;])DSM\\s*[-:]?\\s*(\\d+)");
+
     private static final String[] HEADERS = {
-            "菌株编号", "菌株名称", "DSM编号", "其他库菌株编号", "模式菌株",
+            "菌株名称", "其它数据库菌株编号",
             "域", "门", "纲", "目", "科", "属", "种", "完整科学名称",
             "最佳pH最小值", "最佳pH最大值", "生长pH最小值", "生长pH最大值", "pH类型",
-            "最佳盐度最小值(%)", "最佳盐度最大值(%)", "生长盐度最小值(%)", "生长盐度最大值(%)",
-            "一级来源", "二级来源", "三级来源", "INSDC登录号", "INSDC链接", "基因组组装水平"
+            "最佳盐度最小值 (%)", "最佳盐度最大值 (%)",
+            "IAA (μg/mL)", "解磷 (μg/mL)", "固氮 (μmol C2H4 / h / mg protein)",
+            "EPS (mg/L)", "ACC (μmol α-KB / h / mg protein)",
+            "生长盐度最小值 (%)", "生长盐度最大值 (%)",
+            "一级来源", "二级来源", "三级来源",
+            "INSDC登录号", "INSDC链接", "基因组组装水平"
     };
 
     @Autowired
@@ -44,26 +57,54 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
 
         DataFormatter formatter = new DataFormatter();
         int imported = 0;
+        int nextNumber = microbialStrainProMapper.findMaxNumericNumber() + 1;
         List<MicrobialStrainPro> batch = new ArrayList<>(BATCH_SIZE);
-        try (InputStream input = file.getInputStream(); Workbook workbook = WorkbookFactory.create(input)) {
+
+        try (InputStream input = file.getInputStream();
+             Workbook workbook = WorkbookFactory.create(input)) {
             Sheet sheet = workbook.getSheetAt(0);
+            validateTemplate(sheet.getRow(0), formatter);
+
             for (int rowIndex = 1; rowIndex <= sheet.getLastRowNum(); rowIndex++) {
                 Row row = sheet.getRow(rowIndex);
                 if (row == null || isEmpty(row, formatter)) {
                     continue;
                 }
-                batch.add(readRow(row, formatter));
+
+                MicrobialStrainPro strain = readRow(row, formatter);
+                if (strain.getScientificName() == null) {
+                    throw new IllegalArgumentException(
+                            "Excel 第 " + (rowIndex + 1) + " 行缺少菌株名称"
+                    );
+                }
+
+                strain.setNumber(String.valueOf(nextNumber++));
+                strain.setDsmNumber(extractDsmNumber(
+                        strain.getScientificName(),
+                        strain.getStrainNumber()
+                ));
+                batch.add(strain);
+
                 if (batch.size() == BATCH_SIZE) {
                     imported += microbialStrainProMapper.batchInsert(batch);
                     batch.clear();
                 }
             }
+
             if (!batch.isEmpty()) {
                 imported += microbialStrainProMapper.batchInsert(batch);
             }
             return imported;
         } catch (IOException e) {
-            throw new RuntimeException("导入文件解析失败，请确认文件是有效的 Excel 文件", e);
+            throw new RuntimeException(
+                    "导入文件解析失败，请确认文件是有效的 Excel 文件",
+                    e
+            );
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new IllegalArgumentException(
+                    "Excel 中存在格式错误的数值，请检查 pH、盐度及 PGPR 功能列",
+                    e
+            );
         }
     }
 
@@ -87,10 +128,15 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
                 sheet.autoSizeColumn(i);
             }
 
-            String fileName = URLEncoder.encode("菌株信息导出.xlsx", StandardCharsets.UTF_8);
-            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            String fileName = URLEncoder.encode("Uberty菌株信息.xlsx", StandardCharsets.UTF_8);
+            response.setContentType(
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            );
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + fileName);
+            response.setHeader(
+                    "Content-Disposition",
+                    "attachment; filename*=UTF-8''" + fileName
+            );
             try (OutputStream output = response.getOutputStream()) {
                 workbook.write(output);
             }
@@ -99,52 +145,73 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
         }
     }
 
+    private void validateTemplate(Row header, DataFormatter formatter) {
+        if (header == null) {
+            throw new IllegalArgumentException("Excel 缺少表头");
+        }
+        String firstHeader = formatter.formatCellValue(header.getCell(0)).trim();
+        if (!firstHeader.contains("菌株") && !firstHeader.toLowerCase().contains("strain")) {
+            throw new IllegalArgumentException(
+                    "Excel 模板不匹配：A 列必须从“菌株名称”开始，不需要 number 列"
+            );
+        }
+    }
+
     private MicrobialStrainPro readRow(Row row, DataFormatter formatter) {
         MicrobialStrainPro strain = new MicrobialStrainPro();
-        strain.setNumber(text(row, 0, formatter));
-        strain.setScientificName(text(row, 1, formatter));
-        strain.setDsmNumber(integer(row, 2, formatter));
-        strain.setStrainNumber(text(row, 3, formatter));
-        strain.setTypeStrain(integer(row, 4, formatter));
-        strain.setDomain(text(row, 5, formatter));
-        strain.setPhylum(text(row, 6, formatter));
-        strain.setClassField(text(row, 7, formatter));
-        strain.setOrder(text(row, 8, formatter));
-        strain.setFamily(text(row, 9, formatter));
-        strain.setGenus(text(row, 10, formatter));
-        strain.setSpecies(text(row, 11, formatter));
-        strain.setFullScientificName(text(row, 12, formatter));
-        strain.setPhOptimumMin(decimal(row, 13, formatter));
-        strain.setPhOptimumMax(decimal(row, 14, formatter));
-        strain.setPhGrowthMin(decimal(row, 15, formatter));
-        strain.setPhGrowthMax(decimal(row, 16, formatter));
-        strain.setPhRangeType(text(row, 17, formatter));
-        strain.setSaltOptimumMin(decimal(row, 18, formatter));
-        strain.setSaltOptimumMax(decimal(row, 19, formatter));
-        strain.setSaltGrowthMin(decimal(row, 20, formatter));
-        strain.setSaltGrowthMax(decimal(row, 21, formatter));
-        strain.setIsolationSourceLevel1(text(row, 22, formatter));
-        strain.setIsolationSourceLevel2(text(row, 23, formatter));
-        strain.setIsolationSourceLevel3(text(row, 24, formatter));
-        strain.setGenomeSequencesInsdcAccession(text(row, 25, formatter));
-        strain.setInsdcAccessionLink(text(row, 26, formatter));
-        strain.setGenomeSequencesAssemblyLevel(text(row, 27, formatter));
+        strain.setScientificName(text(row, 0, formatter));
+        strain.setStrainNumber(text(row, 1, formatter));
+        strain.setDomain(text(row, 2, formatter));
+        strain.setPhylum(text(row, 3, formatter));
+        strain.setClassField(text(row, 4, formatter));
+        strain.setOrder(text(row, 5, formatter));
+        strain.setFamily(text(row, 6, formatter));
+        strain.setGenus(text(row, 7, formatter));
+        strain.setSpecies(text(row, 8, formatter));
+        strain.setFullScientificName(text(row, 9, formatter));
+        strain.setPhOptimumMin(decimal(row, 10, formatter));
+        strain.setPhOptimumMax(decimal(row, 11, formatter));
+        strain.setPhGrowthMin(decimal(row, 12, formatter));
+        strain.setPhGrowthMax(decimal(row, 13, formatter));
+        strain.setPhRangeType(text(row, 14, formatter));
+        strain.setSaltOptimumMin(decimal(row, 15, formatter));
+        strain.setSaltOptimumMax(decimal(row, 16, formatter));
+        strain.setIaaProduction(decimal(row, 17, formatter));
+        strain.setPhosphateSolubilization(decimal(row, 18, formatter));
+        strain.setNitrogenFixation(decimal(row, 19, formatter));
+        strain.setEpsProduction(decimal(row, 20, formatter));
+        strain.setAccDeaminase(decimal(row, 21, formatter));
+        strain.setSaltGrowthMin(decimal(row, 22, formatter));
+        strain.setSaltGrowthMax(decimal(row, 23, formatter));
+        strain.setIsolationSourceLevel1(text(row, 24, formatter));
+        strain.setIsolationSourceLevel2(text(row, 25, formatter));
+        strain.setIsolationSourceLevel3(text(row, 26, formatter));
+        strain.setGenomeSequencesInsdcAccession(text(row, 27, formatter));
+        strain.setInsdcAccessionLink(text(row, 28, formatter));
+        strain.setGenomeSequencesAssemblyLevel(text(row, 29, formatter));
         return strain;
     }
 
     private void writeRow(Row row, MicrobialStrainPro strain) {
         Object[] values = {
-                strain.getNumber(), strain.getScientificName(), strain.getDsmNumber(),
-                strain.getStrainNumber(), strain.getTypeStrain(), strain.getDomain(),
-                strain.getPhylum(), strain.getClassField(), strain.getOrder(), strain.getFamily(),
-                strain.getGenus(), strain.getSpecies(), strain.getFullScientificName(),
-                strain.getPhOptimumMin(), strain.getPhOptimumMax(), strain.getPhGrowthMin(),
-                strain.getPhGrowthMax(), strain.getPhRangeType(), strain.getSaltOptimumMin(),
-                strain.getSaltOptimumMax(), strain.getSaltGrowthMin(), strain.getSaltGrowthMax(),
+                strain.getScientificName(), strain.getStrainNumber(),
+                strain.getDomain(), strain.getPhylum(), strain.getClassField(),
+                strain.getOrder(), strain.getFamily(), strain.getGenus(),
+                strain.getSpecies(), strain.getFullScientificName(),
+                strain.getPhOptimumMin(), strain.getPhOptimumMax(),
+                strain.getPhGrowthMin(), strain.getPhGrowthMax(),
+                strain.getPhRangeType(), strain.getSaltOptimumMin(),
+                strain.getSaltOptimumMax(), strain.getIaaProduction(),
+                strain.getPhosphateSolubilization(), strain.getNitrogenFixation(),
+                strain.getEpsProduction(), strain.getAccDeaminase(),
+                strain.getSaltGrowthMin(), strain.getSaltGrowthMax(),
                 strain.getIsolationSourceLevel1(), strain.getIsolationSourceLevel2(),
-                strain.getIsolationSourceLevel3(), strain.getGenomeSequencesInsdcAccession(),
-                strain.getInsdcAccessionLink(), strain.getGenomeSequencesAssemblyLevel()
+                strain.getIsolationSourceLevel3(),
+                strain.getGenomeSequencesInsdcAccession(),
+                strain.getInsdcAccessionLink(),
+                strain.getGenomeSequencesAssemblyLevel()
         };
+
         for (int i = 0; i < values.length; i++) {
             Cell cell = row.createCell(i);
             Object value = values[i];
@@ -156,10 +223,24 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
         }
     }
 
+    private Integer extractDsmNumber(String... candidates) {
+        for (String candidate : candidates) {
+            if (candidate == null) {
+                continue;
+            }
+            Matcher matcher = DSM_NUMBER_PATTERN.matcher(candidate);
+            if (matcher.find()) {
+                return Integer.valueOf(matcher.group(1));
+            }
+        }
+        return null;
+    }
+
     private CellStyle createHeaderStyle(Workbook workbook) {
         CellStyle style = workbook.createCellStyle();
         Font font = workbook.createFont();
         font.setBold(true);
+        font.setColor(IndexedColors.RED.getIndex());
         style.setFont(font);
         style.setAlignment(HorizontalAlignment.CENTER);
         style.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
@@ -181,13 +262,11 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
         return value.isEmpty() ? null : value;
     }
 
-    private Integer integer(Row row, int index, DataFormatter formatter) {
-        String value = text(row, index, formatter);
-        return value == null ? null : new BigDecimal(value).intValueExact();
-    }
-
     private BigDecimal decimal(Row row, int index, DataFormatter formatter) {
         String value = text(row, index, formatter);
-        return value == null ? null : new BigDecimal(value);
+        if (value == null) {
+            return null;
+        }
+        return new BigDecimal(value.replace(",", ""));
     }
 }

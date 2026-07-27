@@ -67,6 +67,11 @@ public class StrainQueryFunction {
         append(text, english ? "Genus" : "属", strain.getGenus());
         append(text, english ? "Species" : "种", strain.getSpecies());
         append(text, english ? "pH range type" : "pH 耐受类型", strain.getPhRangeType());
+        append(text, "IAA (μg/mL)", strain.getIaaProduction());
+        append(text, "Phosphate solubilization (μg/mL)", strain.getPhosphateSolubilization());
+        append(text, "Nitrogen fixation (μmol C2H4/h/mg protein)", strain.getNitrogenFixation());
+        append(text, "EPS (mg/L)", strain.getEpsProduction());
+        append(text, "ACC deaminase (μmol α-KB/h/mg protein)", strain.getAccDeaminase());
         append(text, english ? "Isolation source" : "分离来源", strain.getIsolationSourceLevel1());
         append(text, "INSDC", strain.getGenomeSequencesInsdcAccession());
         text.append("\n");
