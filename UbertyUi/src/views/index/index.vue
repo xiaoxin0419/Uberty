@@ -152,7 +152,7 @@ const openModule = (path) => {
   background:
     linear-gradient(90deg, rgba(3, 21, 39, 0.92) 0%, rgba(3, 24, 46, 0.72) 38%, rgba(21, 32, 48, 0.22) 72%, rgba(20, 12, 24, 0.34) 100%),
     linear-gradient(0deg, rgba(2, 15, 27, 0.76) 0%, transparent 50%),
-    url('@/assets/hero-bg.jpg') center / cover no-repeat;
+    url('@/assets/hero-bg-sunrise.png') center / cover no-repeat;
   font-family: Inter, "Helvetica Neue", Arial, sans-serif;
 }
 
