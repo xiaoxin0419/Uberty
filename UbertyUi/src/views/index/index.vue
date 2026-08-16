@@ -1,6 +1,6 @@
 <script setup>
 import { useRouter } from 'vue-router'
-import { Coin, Connection, Cpu, Right } from '@element-plus/icons-vue'
+import { Coin, Connection, Cpu, DataAnalysis, Message, Notebook, Right, User } from '@element-plus/icons-vue'
 
 const router = useRouter()
 
@@ -133,6 +133,56 @@ const openModule = (path) => {
           <el-icon><Right /></el-icon>
         </button>
       </article>
+    </section>
+
+    <section class="quick-access" aria-label="More Uberty resources">
+      <h3 class="quick-access-title">Explore more</h3>
+      <div class="quick-access-grid">
+        <div
+          class="quick-link"
+          tabindex="0"
+          role="link"
+          aria-label="Open Taxonomy Dashboard"
+          @click="openModule('/registry')"
+          @keyup.enter="openModule('/registry')"
+        >
+          <el-icon><DataAnalysis /></el-icon>
+          <span>Taxonomy Dashboard</span>
+        </div>
+        <div
+          class="quick-link"
+          tabindex="0"
+          role="link"
+          aria-label="Open Statistics"
+          @click="openModule('/statistics')"
+          @keyup.enter="openModule('/statistics')"
+        >
+          <el-icon><Notebook /></el-icon>
+          <span>Statistics</span>
+        </div>
+        <div
+          class="quick-link"
+          tabindex="0"
+          role="link"
+          aria-label="Open Team"
+          @click="openModule('/team')"
+          @keyup.enter="openModule('/team')"
+        >
+          <el-icon><User /></el-icon>
+          <span>Team</span>
+        </div>
+        <div
+          class="quick-link"
+          tabindex="0"
+          role="link"
+          aria-label="Open Contact"
+          @click="openModule('/contact')"
+          @keyup.enter="openModule('/contact')"
+        >
+          <el-icon><Message /></el-icon>
+          <span>Contact</span>
+        </div>
+      </div>
     </section>
 
     <footer class="home-footer">
@@ -459,6 +509,59 @@ const openModule = (path) => {
   color: rgba(255, 255, 255, 0.5);
 }
 
+.quick-access {
+  position: relative;
+  z-index: 2;
+  max-width: 1480px;
+  padding: 8px clamp(42px, 6vw, 96px) 12px;
+  margin: 0 auto;
+}
+
+.quick-access-title {
+  margin: 0 0 18px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(248, 244, 233, 0.74);
+}
+
+.quick-access-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.quick-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+  color: rgba(248, 244, 233, 0.92);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(15px, 1.1vw, 17px);
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+}
+
+.quick-link:hover,
+.quick-link:focus-visible {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.quick-link .el-icon {
+  font-size: 22px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
 .ambient {
   position: absolute;
   z-index: 1;
@@ -503,6 +606,10 @@ const openModule = (path) => {
 
   .module-card {
     min-height: 185px;
+  }
+
+  .quick-access-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
