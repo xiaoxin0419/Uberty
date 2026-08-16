@@ -150,8 +150,8 @@ const openModule = (path) => {
   overflow: hidden;
   color: var(--ivory);
   background:
-    linear-gradient(90deg, rgba(3, 21, 39, 0.55) 0%, rgba(3, 24, 46, 0.38) 38%, rgba(21, 32, 48, 0.1) 72%, rgba(20, 12, 24, 0.18) 100%),
-    linear-gradient(0deg, rgba(2, 15, 27, 0.45) 0%, transparent 55%),
+    linear-gradient(90deg, rgba(3, 21, 39, 0.74) 0%, rgba(3, 24, 46, 0.5) 38%, rgba(21, 32, 48, 0.12) 72%, rgba(20, 12, 24, 0.2) 100%),
+    linear-gradient(0deg, rgba(2, 15, 27, 0.5) 0%, transparent 50%),
     url('@/assets/hero-bg-sunrise.jpg') center / cover no-repeat;
   font-family: Inter, "Helvetica Neue", Arial, sans-serif;
 }
@@ -162,7 +162,7 @@ const openModule = (path) => {
   z-index: 0;
   pointer-events: none;
   content: "";
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0.14));
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0.12));
 }
 
 .hero,
