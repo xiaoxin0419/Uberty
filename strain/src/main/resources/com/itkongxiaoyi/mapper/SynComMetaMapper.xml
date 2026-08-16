@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.itkongxiaoyi.mapper.SynComMetaMapper">
+
+    <resultMap id="SoilPropertyMap" type="com.itkongxiaoyi.entity.SoilProperty">
+        <id property="id" column="id"/>
+        <result property="regionCode" column="region_code"/>
+        <result property="province" column="province"/>
+        <result property="city" column="city"/>
+        <result property="soilTypeName" column="soil_type_name"/>
+        <result property="landUse" column="land_use"/>
+        <result property="defaultPhRange" column="default_ph_range"/>
+        <result property="phMin" column="ph_min"/>
+        <result property="phMax" column="ph_max"/>
+    </resultMap>
+
+    <resultMap id="CropToleranceMap" type="com.itkongxiaoyi.entity.CropTolerance">
+        <id property="id" column="id"/>
+        <result property="cropName" column="crop_name"/>
+        <result property="scientificName" column="scientific_name"/>
+        <result property="cropType" column="crop_type"/>
+        <result property="usagePurpose" column="usage_purpose"/>
+        <result property="saltTolerance" column="salt_tolerance"/>
+        <result property="salinityThresholdRaw" column="salinity_threshold_raw"/>
+        <result property="salinityThresholdMin" column="salinity_threshold_min"/>
+        <result property="salinityThresholdMax" column="salinity_threshold_max"/>
+        <result property="droughtHeatTol" column="drought_heat_tol"/>
+    </resultMap>
+
+    <select id="findDistinctProvinces" resultType="string">
+        SELECT DISTINCT province
+        FROM soil_properties_info
+        WHERE province IS NOT NULL AND province != ''
+        ORDER BY province ASC
+    </select>
+
+    <select id="findCitiesByProvince" resultType="string">
+        SELECT DISTINCT city
+        FROM soil_properties_info
+        WHERE city IS NOT NULL AND city != ''
+          AND province LIKE concat('%', #{province}, '%')
+        ORDER BY city ASC
+    </select>
+
+    <select id="findSoilTypes" resultMap="SoilPropertyMap">
+        SELECT id, region_code, province, city, soil_type_name, land_use,
+               default_ph_range, ph_min, ph_max
+        FROM soil_properties_info
+        WHERE province LIKE concat('%', #{province}, '%')
+          AND city LIKE concat('%', #{city}, '%')
+        ORDER BY id ASC
+    </select>
+
+    <select id="findCrops" resultMap="CropToleranceMap">
+        SELECT DISTINCT id, crop_name, scientific_name, crop_type, usage_purpose,
+                        salt_tolerance, salinity_threshold_raw,
+                        salinity_threshold_min, salinity_threshold_max, drought_heat_tol
+        FROM crop_tolerance_info
+        WHERE crop_name IS NOT NULL AND crop_name != ''
+        ORDER BY crop_name ASC
+    </select>
+
+    <select id="findCropByName" resultMap="CropToleranceMap">
+        SELECT id, crop_name, scientific_name, crop_type, usage_purpose,
+               salt_tolerance, salinity_threshold_raw,
+               salinity_threshold_min, salinity_threshold_max, drought_heat_tol
+        FROM crop_tolerance_info
+        WHERE crop_name = #{cropName}
+        LIMIT 1
+    </select>
+
+</mapper>

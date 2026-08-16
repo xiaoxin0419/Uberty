@@ -56,4 +56,47 @@
         </where>
         ORDER BY id ASC
     </select>
+
+    <!-- 隔离源级联去重查询（按父级反查子级；任一父级为 null 时忽略该过滤） -->
+    <select id="findDistinctLevel1" resultType="string">
+        SELECT DISTINCT isolation_source_level_1
+        FROM microbial_strains_pro
+        WHERE isolation_source_level_1 IS NOT NULL
+          AND isolation_source_level_1 != ''
+          <if test="level2 != null and level2 != ''">
+              AND isolation_source_level_2 = #{level2}
+          </if>
+          <if test="level3 != null and level3 != ''">
+              AND isolation_source_level_3 = #{level3}
+          </if>
+        ORDER BY isolation_source_level_1 ASC
+    </select>
+
+    <select id="findDistinctLevel2" resultType="string">
+        SELECT DISTINCT isolation_source_level_2
+        FROM microbial_strains_pro
+        WHERE isolation_source_level_2 IS NOT NULL
+          AND isolation_source_level_2 != ''
+          <if test="level1 != null and level1 != ''">
+              AND isolation_source_level_1 = #{level1}
+          </if>
+          <if test="level3 != null and level3 != ''">
+              AND isolation_source_level_3 = #{level3}
+          </if>
+        ORDER BY isolation_source_level_2 ASC
+    </select>
+
+    <select id="findDistinctLevel3" resultType="string">
+        SELECT DISTINCT isolation_source_level_3
+        FROM microbial_strains_pro
+        WHERE isolation_source_level_3 IS NOT NULL
+          AND isolation_source_level_3 != ''
+          <if test="level1 != null and level1 != ''">
+              AND isolation_source_level_1 = #{level1}
+          </if>
+          <if test="level2 != null and level2 != ''">
+              AND isolation_source_level_2 = #{level2}
+          </if>
+        ORDER BY isolation_source_level_3 ASC
+    </select>
 </mapper>

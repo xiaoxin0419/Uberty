@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import {
   ArrowDown,
@@ -7,89 +7,297 @@ import {
   DataAnalysis,
   MagicStick,
   Search,
-  Setting
+  Setting,
+  TrendCharts
 } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import {
+  fetchCitiesApi,
+  fetchIsolationSourcesApi,
+  fetchSoilTypesApi,
+  fetchSyncomMetaApi,
+  recommendSyncomApi
+} from '@/api/syncom'
 
 const query = ref('')
-const province = ref('Shandong')
-const city = ref('Dongying')
-const soilType = ref('Coastal saline soil')
-const crop = ref('Potato')
-const ph = ref(8)
-const salinity = ref(3.2)
-const usePh = ref(true)
-const useSalinity = ref(true)
+const province = ref('')
+const city = ref('')
+const soilType = ref('')
+const crop = ref('')
+const ph = ref(null)
+const salinity = ref(null)
+const isolationLevel1 = ref('')
+const isolationLevel2 = ref('')
+const isolationLevel3 = ref('')
+const isolationLevel1Options = ref([])
+const isolationLevel2Options = ref([])
+const isolationLevel3Options = ref([])
 const generating = ref(false)
 const hasGenerated = ref(false)
-const activePanels = ref(['location', 'soil', 'crop'])
+const result = ref(null)
+const activePanels = ref(['location', 'isolation', 'soil', 'crop'])
 const radarEl = ref()
 const networkEl = ref()
+const fitnessEl = ref()
 let radarChart
 let networkChart
+let fitnessChart
 
-const cities = {
-  Shandong: ['Dongying', 'Weifang', 'Qingdao', 'Jinan'],
-  Jiangsu: ['Nanjing', 'Yancheng', 'Suzhou', 'Xuzhou'],
-  Henan: ['Zhengzhou', 'Kaifeng', 'Luoyang', 'Xinxiang']
-}
+const nodeColors = ['#2d7580', '#4e998b', '#b8756a', '#8e708e', '#b45f5c']
 
-const soilProfiles = {
-  'Coastal saline soil': { ph: 8, salinity: 3.2 },
-  'Yellow-brown soil': { ph: 6.8, salinity: 0.8 },
-  'Fluvo-aquic soil': { ph: 7.6, salinity: 1.4 },
-  'Black soil': { ph: 6.4, salinity: 0.5 }
-}
+// ---- 级联元数据（来自后端 /api/syncom/meta，soil_properties_info / crop_tolerance_info） ----
+const meta = ref({ provinces: [], crops: [] })
+const provinces = computed(() => meta.value.provinces || [])
+const cities = ref([])
+/** 当前省份+城市下的土壤类型（含默认 pH 区间） */
+const soilTypes = ref([])
+/** 作物列表：{ cropName, salinityThresholdRaw, ... } */
+const cropOptions = computed(() => meta.value.crops || [])
 
-const cropThresholds = {
-  Potato: 4,
-  Wheat: 6,
-  Rice: 3,
-  Maize: 2.5,
-  Soybean: 5
-}
-
-const strains = ref([
-  { id: 'UB-SY01', name: 'Bacillus subtilis', score: 94.8, abundance: 23.6, trait: 'Nitrogen fixation', color: '#2d7580' },
-  { id: 'UB-SY02', name: 'Pseudomonas fluorescens', score: 92.4, abundance: 21.2, trait: 'Phosphate solubilization', color: '#4e998b' },
-  { id: 'UB-SY03', name: 'Azotobacter chroococcum', score: 90.7, abundance: 19.1, trait: 'IAA production', color: '#b8756a' },
-  { id: 'UB-SY04', name: 'Bacillus velezensis', score: 89.5, abundance: 18.4, trait: 'ACC deaminase', color: '#8e708e' },
-  { id: 'UB-SY05', name: 'Pseudomonas putida', score: 88.9, abundance: 17.7, trait: 'EPS production', color: '#b45f5c' }
-])
-
-const currentCities = computed(() => cities[province.value] || [])
-const cropThreshold = computed(() => cropThresholds[crop.value])
-const inputMode = computed(() => {
-  if (usePh.value || useSalinity.value) return 'Region + soil environment + crop'
-  return 'Region + crop'
-})
-const salinityExceeded = computed(
-  () => useSalinity.value && salinity.value > cropThreshold.value
+const selectedSoil = computed(() =>
+  soilTypes.value.find((s) => s.soilTypeName === soilType.value) || null
 )
-const filteredStrains = computed(() => {
+const selectedCrop = computed(() =>
+  cropOptions.value.find((c) => c.cropName === crop.value) || null
+)
+/** 当前所选土壤的默认 pH 区间，展示用 */
+const regionPhRange = computed(() => selectedSoil.value?.defaultPhRange || '—')
+
+const locationLabel = computed(() => {
+  const parts = [province.value, city.value].filter(Boolean)
+  return parts.length ? parts.join(' › ') : '—'
+})
+
+const isolationLabel = computed(() => {
+  const parts = [isolationLevel1.value, isolationLevel2.value, isolationLevel3.value].filter(Boolean)
+  return parts.length ? parts.join(' › ') : '—'
+})
+
+const inputMode = computed(() => {
+  if (result.value) {
+    return result.value.mode === 'SOIL_CROP'
+      ? 'Region + soil environment + crop'
+      : 'Isolation source only (pH optional)'
+  }
+  return 'Waiting for input…'
+})
+
+const rankingStrains = computed(() => {
   const keyword = query.value.trim().toLowerCase()
-  if (!keyword) return strains.value
-  return strains.value.filter((item) =>
-    [item.id, item.name, item.trait].some((value) =>
-      value.toLowerCase().includes(keyword)
-    )
+  const list = result.value?.ranking || []
+  if (!keyword) return list
+  return list.filter((item) =>
+    [item.number, item.scientificName, item.genus, item.species,
+     item.isolationSourceLevel1, item.isolationSourceLevel2, item.isolationSourceLevel3]
+      .some((value) => String(value || '').toLowerCase().includes(keyword))
   )
 })
+const syncomMembers = computed(() => result.value?.syncom?.members || [])
+const pairwise = computed(() => result.value?.syncom?.pairwise || [])
 
-const onProvinceChange = () => {
-  city.value = currentCities.value[0]
+const onProvinceChange = async () => {
+  city.value = ''
+  soilType.value = ''
+  soilTypes.value = []
+  cities.value = []
+  if (!province.value) return
+  try {
+    const res = await fetchCitiesApi(province.value)
+    if (res && res.code) {
+      cities.value = res.data || []
+    }
+  } catch (err) {
+    console.error('[syncom] fetch cities failed', err)
+  }
 }
 
-const applySoilProfile = (value) => {
-  const profile = soilProfiles[value]
-  if (!profile) return
-  ph.value = profile.ph
-  salinity.value = profile.salinity
+const onCityChange = async () => {
+  soilType.value = ''
+  soilTypes.value = []
+  if (!province.value || !city.value) return
+  try {
+    const res = await fetchSoilTypesApi(province.value, city.value)
+    if (res && res.code) {
+      soilTypes.value = res.data || []
+      if (soilTypes.value.length) {
+        const first = soilTypes.value[0]
+        soilType.value = first.soilTypeName
+        if (first.phMin != null && first.phMax != null) {
+          const mid = (Number(first.phMin) + Number(first.phMax)) / 2
+          ph.value = Math.round(mid * 10) / 10
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[syncom] fetch soil types failed', err)
+  }
+}
+
+const onSoilTypeChange = () => {
+  const s = selectedSoil.value
+  if (s && s.phMin != null && s.phMax != null) {
+    const mid = (Number(s.phMin) + Number(s.phMax)) / 2
+    ph.value = Math.round(mid * 10) / 10
+  }
+}
+
+/** 选择作物 → 自动用作物耐盐阈值填充盐度，直接进入 SOIL_CROP 模式 */
+const onCropChange = () => {
+  const c = selectedCrop.value
+  if (!c) {
+    salinity.value = null
+    return
+  }
+  const min = c.salinityThresholdMin
+  const max = c.salinityThresholdMax
+  if (min == null || max == null) {
+    salinity.value = null
+    ElMessage.warning('This crop has no salinity threshold data — please set soil salinity manually (required)')
+    return
+  }
+  const mid = (Number(min) + Number(max)) / 2
+  salinity.value = Math.round(mid * 10) / 10
+  ElMessage.info(`Auto-applied crop salinity threshold: ${salinity.value} dS/m → SOIL_CROP mode`)
+}
+
+/**
+ * 联动刷新隔离源三级下拉：把当前已选的三级值传给接口，
+ * 任意已选级别都会过滤其余两个级别的可选项（顺序无关，先选哪级都可以）。
+ */
+const syncIsolationOptions = async () => {
+  try {
+    const res = await fetchIsolationSourcesApi({
+      level1: isolationLevel1.value || undefined,
+      level2: isolationLevel2.value || undefined,
+      level3: isolationLevel3.value || undefined
+    })
+    if (res && res.code) {
+      isolationLevel1Options.value = res.data.level1 || []
+      isolationLevel2Options.value = res.data.level2 || []
+      isolationLevel3Options.value = res.data.level3 || []
+      // 若某级已选值不再符合联动过滤结果，则自动清空，避免残留无效选项
+      if (isolationLevel1.value && !isolationLevel1Options.value.includes(isolationLevel1.value)) isolationLevel1.value = ''
+      if (isolationLevel2.value && !isolationLevel2Options.value.includes(isolationLevel2.value)) isolationLevel2.value = ''
+      if (isolationLevel3.value && !isolationLevel3Options.value.includes(isolationLevel3.value)) isolationLevel3.value = ''
+      // 已选两个级别后，剩余级别若只剩唯一匹配项，则自动选中（锁定最后一个）
+      autoSelectSoleLevel()
+    }
+  } catch (err) {
+    console.error('[syncom] sync isolation options failed', err)
+  }
+}
+
+/**
+ * 任意两个级别已选定时，若剩余那个级别的可选项只剩一个，则自动选中它。
+ * 直接赋值 v-model 不会触发 el-select 的 change，因此不会引起循环刷新。
+ */
+const autoSelectSoleLevel = () => {
+  const selectedCount = [isolationLevel1.value, isolationLevel2.value, isolationLevel3.value].filter(Boolean).length
+  if (selectedCount !== 2) return
+  if (!isolationLevel1.value && isolationLevel1Options.value.length === 1) {
+    isolationLevel1.value = isolationLevel1Options.value[0]
+  } else if (!isolationLevel2.value && isolationLevel2Options.value.length === 1) {
+    isolationLevel2.value = isolationLevel2Options.value[0]
+  } else if (!isolationLevel3.value && isolationLevel3Options.value.length === 1) {
+    isolationLevel3.value = isolationLevel3Options.value[0]
+  }
+}
+
+const loadMeta = async () => {
+  try {
+    const res = await fetchSyncomMetaApi()
+    if (res && res.code) {
+      meta.value = res.data || { provinces: [], crops: [] }
+    } else {
+      ElMessage.error('Failed to load meta')
+    }
+  } catch (err) {
+    console.error('[syncom] load meta failed', err)
+    ElMessage.error(`Load meta failed: ${err?.message || err}`)
+  }
+}
+
+const pgprLabel = {
+  nitrogenFixation: 'NF',
+  phosphateSolubilization: 'PS',
+  iaa: 'IAA',
+  eps: 'EPS',
+  acc: 'ACC'
+}
+const dominantFunction = (detail) => {
+  const map = {
+    nitrogenFixation: 'Nitrogen fixation',
+    phosphateSolubilization: 'Phosphate solubilization',
+    iaa: 'IAA production',
+    eps: 'EPS production',
+    acc: 'ACC deaminase'
+  }
+  const entries = Object.entries(detail || {})
+  if (!entries.length) return '-'
+  const [key] = entries.sort((a, b) => b[1] - a[1])[0]
+  return map[key] || key
+}
+const pgprSummary = (detail) => {
+  if (!detail) return '-'
+  return Object.entries(pgprLabel)
+    .map(([k, l]) => `${l}${detail[k] ?? 0}`)
+    .join(' · ')
 }
 
 const renderCharts = () => {
   radarChart?.dispose()
   networkChart?.dispose()
+  fitnessChart?.dispose()
 
+  // ---- 遗传算法进化曲线 ----
+  const bestHistory = result.value?.bestFitnessHistory || []
+  const avgHistory = result.value?.avgFitnessHistory || []
+  if (fitnessEl.value && bestHistory.length) {
+    fitnessChart = echarts.init(fitnessEl.value)
+    fitnessChart.setOption({
+      color: ['#2f806f', '#b0a08a'],
+      tooltip: { trigger: 'axis' },
+      legend: { data: ['Best fitness', 'Average fitness'], top: 0, textStyle: { fontSize: 10, color: '#5d6e71' } },
+      grid: { left: 42, right: 18, top: 32, bottom: 30 },
+      xAxis: {
+        type: 'category',
+        name: 'Generation',
+        nameTextStyle: { fontSize: 10, color: '#7a878a' },
+        axisLabel: { fontSize: 9, color: '#7a878a' },
+        axisLine: { lineStyle: { color: '#c4d0d0' } }
+      },
+      yAxis: {
+        type: 'value',
+        name: 'Fitness',
+        min: 0,
+        max: 100,
+        nameTextStyle: { fontSize: 10, color: '#7a878a' },
+        axisLabel: { fontSize: 9, color: '#7a878a' },
+        splitLine: { lineStyle: { color: '#e4eaeb' } }
+      },
+      series: [
+        {
+          name: 'Best fitness',
+          type: 'line',
+          smooth: true,
+          symbol: 'none',
+          data: bestHistory,
+          lineStyle: { width: 2.4 },
+          areaStyle: { color: 'rgba(47,128,111,.10)' }
+        },
+        {
+          name: 'Average fitness',
+          type: 'line',
+          smooth: true,
+          symbol: 'none',
+          data: avgHistory,
+          lineStyle: { width: 1.6, type: 'dashed' }
+        }
+      ]
+    })
+  }
+
+  const radar = result.value?.radar || {}
   radarChart = echarts.init(radarEl.value)
   radarChart.setOption({
     color: ['#3c8d82'],
@@ -117,39 +325,41 @@ const renderCharts = () => {
       lineStyle: { width: 2, color: '#347f76' },
       itemStyle: { color: '#347f76' },
       areaStyle: { color: 'rgba(71, 155, 143, .36)' },
-      data: [{ value: [82, 91, 86, 74, 88], name: 'Recommended SynCom' }]
+      data: [{
+        value: [
+          radar.nitrogenFixation ?? 0,
+          radar.phosphateSolubilization ?? 0,
+          radar.iaa ?? 0,
+          radar.eps ?? 0,
+          radar.acc ?? 0
+        ],
+        name: 'Recommended SynCom'
+      }]
     }]
   })
 
-  const nodes = strains.value.map((item, index) => ({
-    id: item.id,
-    name: item.name.split(' ')[0],
-    symbolSize: 34 + (item.abundance - 17) * 3,
-    value: item.abundance,
+  const members = syncomMembers.value
+  const nodes = members.map((item, index) => ({
+    id: String(item.id),
+    name: (item.scientificName || item.number || '').split(' ')[0],
+    symbolSize: 38,
+    value: item.totalScore,
     x: [110, 260, 390, 170, 330][index],
     y: [85, 50, 130, 210, 225][index],
-    itemStyle: { color: item.color, borderColor: '#fff', borderWidth: 2 }
+    itemStyle: { color: nodeColors[index % nodeColors.length], borderColor: '#fff', borderWidth: 2 }
   }))
-  const links = [
-    ['UB-SY01', 'UB-SY02', 96, 'Synergism'],
-    ['UB-SY01', 'UB-SY03', 89, 'Commensalism'],
-    ['UB-SY01', 'UB-SY04', 82, 'Commensalism'],
-    ['UB-SY01', 'UB-SY05', 92, 'Synergism'],
-    ['UB-SY02', 'UB-SY03', 87, 'Commensalism'],
-    ['UB-SY02', 'UB-SY04', 78, 'Commensalism'],
-    ['UB-SY02', 'UB-SY05', 91, 'Synergism'],
-    ['UB-SY03', 'UB-SY04', 73, 'Neutralism'],
-    ['UB-SY03', 'UB-SY05', 84, 'Commensalism'],
-    ['UB-SY04', 'UB-SY05', 76, 'Commensalism']
-  ].map(([source, target, score, relation]) => ({
-    source,
-    target,
-    value: score,
-    relation,
+  const links = pairwise.value.map((p) => ({
+    source: String(p.strainAId),
+    target: String(p.strainBId),
+    value: p.total,
+    relation: p.relation,
+    env: p.envScore,
+    comp: p.complementScore,
+    redun: p.redundancyScore,
     lineStyle: {
-      color: score >= 90 ? '#398b78' : score >= 75 ? '#6f9f94' : '#a7aeb0',
-      width: score >= 90 ? 2.6 : 1.6,
-      type: score >= 75 ? 'solid' : 'dashed',
+      color: p.total >= 90 ? '#398b78' : p.total >= 75 ? '#6f9f94' : p.total >= 60 ? '#a7aeb0' : '#c0553f',
+      width: p.total >= 90 ? 2.6 : 1.6,
+      type: p.total >= 75 ? 'solid' : 'dashed',
       opacity: 0.8
     }
   }))
@@ -158,8 +368,8 @@ const renderCharts = () => {
   networkChart.setOption({
     tooltip: {
       formatter: (params) => params.dataType === 'edge'
-        ? `${params.data.relation}<br/>Interaction score: ${params.data.value}`
-        : `${params.data.name}<br/>Relative abundance: ${params.data.value}%`
+        ? `${params.data.relation}<br/>Env ${params.data.env} · Comp ${params.data.comp} · Redundancy ${params.data.redun}<br/>Interaction score: ${params.data.value}`
+        : `${params.data.name}<br/>Total score: ${params.data.value}`
     },
     series: [{
       type: 'graph',
@@ -181,28 +391,65 @@ const renderCharts = () => {
 }
 
 const generateSyncom = async () => {
+  // 盐度必填（选作物后由耐盐阈值自动填充）；未选作物时 pH 必填
+  if (salinity.value === null || salinity.value === undefined || Number.isNaN(Number(salinity.value))) {
+    ElMessage.warning('Soil salinity is required — it drives the SOIL_CROP mode')
+    return
+  }
+  if (!crop.value && (ph.value === null || ph.value === undefined || Number.isNaN(Number(ph.value)))) {
+    ElMessage.warning('Soil pH is required when no crop is selected')
+    return
+  }
   generating.value = true
-  await new Promise((resolve) => setTimeout(resolve, 650))
-  hasGenerated.value = true
-  generating.value = false
-  await nextTick()
-  renderCharts()
-  document.querySelector('.results-section')?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'start'
-  })
+  try {
+    const res = await recommendSyncomApi({
+      province: province.value,
+      city: city.value,
+      soilType: soilType.value,
+      crop: crop.value,
+      isolationSourceLevel1: isolationLevel1.value,
+      isolationSourceLevel2: isolationLevel2.value,
+      isolationSourceLevel3: isolationLevel3.value,
+      ph: ph.value,
+      salinity: salinity.value
+    })
+    if (res && res.code) {
+      result.value = res.data
+      hasGenerated.value = true
+      await nextTick()
+      renderCharts()
+      document.querySelector('.results-section')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      })
+    } else {
+      ElMessage.error(res?.msg || 'Recommendation failed')
+    }
+  } catch (err) {
+    console.error('[syncom] recommend failed', err)
+    ElMessage.error(`Recommendation failed: ${err?.message || err}`)
+  } finally {
+    generating.value = false
+  }
 }
 
 const resizeCharts = () => {
   radarChart?.resize()
   networkChart?.resize()
+  fitnessChart?.resize()
 }
 window.addEventListener('resize', resizeCharts)
+
+onMounted(() => {
+  loadMeta()
+  syncIsolationOptions()
+})
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeCharts)
   radarChart?.dispose()
   networkChart?.dispose()
+  fitnessChart?.dispose()
 })
 </script>
 
@@ -219,7 +466,7 @@ onBeforeUnmount(() => {
         <div>
           <p>UBERTY SYNTHETIC MICROBIOME</p>
           <h1>Synthetic Microbial Community Design Portal</h1>
-          <span>Environment-aware strain selection and intelligent community assembly</span>
+          <span>Isolation-source driven strain selection and intelligent community assembly</span>
         </div>
       </header>
 
@@ -230,7 +477,7 @@ onBeforeUnmount(() => {
             id="microbe-search"
             v-model="query"
             type="search"
-            placeholder="Search microbes, conditions, or functions..."
+            placeholder="Search microbes, isolation sources, or functions..."
           />
           <button type="button" aria-label="Search">
             <el-icon><Search /></el-icon>
@@ -244,7 +491,7 @@ onBeforeUnmount(() => {
           <small>ACTIVE INPUT MODE</small>
           <strong>{{ inputMode }}</strong>
         </div>
-        <p>User-entered soil values override regional database defaults.</p>
+        <p>Strains are first filtered by isolation source, then scored by pH and salinity (both required — salinity auto-fills from the selected crop).</p>
       </div>
 
       <el-collapse v-model="activePanels" class="design-form">
@@ -252,49 +499,92 @@ onBeforeUnmount(() => {
           <template #title>
             <span class="step-number">01</span>
             <span class="step-title">Select Region</span>
-            <span class="step-summary">{{ province }} · {{ city }}</span>
+            <span class="step-summary">{{ locationLabel }}</span>
           </template>
           <div class="field-grid">
             <label>
               <span>Province</span>
-              <el-select v-model="province" @change="onProvinceChange">
-                <el-option v-for="item in Object.keys(cities)" :key="item" :label="item" :value="item" />
+              <el-select v-model="province" filterable @change="onProvinceChange">
+                <el-option v-for="item in provinces" :key="item" :label="item" :value="item" />
               </el-select>
             </label>
             <label>
               <span>City</span>
-              <el-select v-model="city">
-                <el-option v-for="item in currentCities" :key="item" :label="item" :value="item" />
+              <el-select v-model="city" filterable @change="onCityChange">
+                <el-option v-for="item in cities" :key="item" :label="item" :value="item" />
               </el-select>
             </label>
           </div>
         </el-collapse-item>
 
-        <el-collapse-item name="soil">
+        <el-collapse-item name="isolation">
           <template #title>
             <span class="step-number">02</span>
+            <span class="step-title">Isolation Source <em class="optional-tag">OPTIONAL</em></span>
+            <span class="step-summary">{{ isolationLabel }}</span>
+          </template>
+          <div class="field-grid isolation-grid">
+            <label>
+              <span>Isolation level 1</span>
+              <el-select v-model="isolationLevel1" filterable clearable placeholder="e.g. Soil / Water / Plant" @change="syncIsolationOptions">
+                <el-option v-for="item in isolationLevel1Options" :key="item" :label="item" :value="item" />
+              </el-select>
+            </label>
+            <label>
+              <span>Isolation level 2</span>
+              <el-select v-model="isolationLevel2" filterable clearable placeholder="e.g. Rhizosphere soil" @change="syncIsolationOptions">
+                <el-option v-for="item in isolationLevel2Options" :key="item" :label="item" :value="item" />
+              </el-select>
+            </label>
+            <label class="wide-field">
+              <span>Isolation level 3</span>
+              <el-select v-model="isolationLevel3" filterable clearable placeholder="e.g. Wheat rhizosphere" @change="syncIsolationOptions">
+                <el-option v-for="item in isolationLevel3Options" :key="item" :label="item" :value="item" />
+              </el-select>
+            </label>
+            <p class="isolation-hint">
+              Optional — select any level in any order. Choosing one level immediately narrows the other levels to matching habitats (e.g. picking level 2 limits level 1 to its parents and level 3 to its children). Once two levels are chosen, the last level is auto-selected when only one match remains. Selected levels combine as filters on the candidate strains. Leave all empty to search the full strain library.
+            </p>
+          </div>
+        </el-collapse-item>
+
+        <el-collapse-item name="soil">
+          <template #title>
+            <span class="step-number">03</span>
             <span class="step-title">Define Soil Environment</span>
-            <span class="step-summary">{{ soilType }}</span>
+            <span class="step-summary">{{ soilType || '—' }} · pH {{ regionPhRange }}</span>
           </template>
           <div class="field-grid soil-grid">
             <label class="wide-field">
               <span>Soil type</span>
-              <el-select v-model="soilType" @change="applySoilProfile">
-                <el-option v-for="(_, item) in soilProfiles" :key="item" :label="item" :value="item" />
+              <el-select v-model="soilType" @change="onSoilTypeChange">
+                <el-option
+                  v-for="item in soilTypes"
+                  :key="item.soilTypeName"
+                  :label="item.soilTypeName"
+                  :value="item.soilTypeName"
+                />
               </el-select>
             </label>
 
             <div class="parameter-card">
               <div class="parameter-head">
                 <div>
-                  <strong>Soil pH</strong>
-                  <small>Growth compatibility filter</small>
+                  <strong>Soil pH <span v-if="!crop" class="required-mark">*</span></strong>
+                  <small>{{ crop ? 'Optional — crop salinity threshold applied automatically' : 'Required — defaulted from region soil profile if available' }}</small>
                 </div>
-                <el-switch v-model="usePh" />
               </div>
-              <div :class="['parameter-control', { disabled: !usePh }]">
-                <el-slider v-model="ph" :min="4" :max="10" :step="0.1" :disabled="!usePh" />
-                <el-input-number v-model="ph" :min="4" :max="10" :step="0.1" :precision="1" :disabled="!usePh" />
+              <div class="parameter-control">
+                <el-input-number
+                  v-model="ph"
+                  :min="4"
+                  :max="10"
+                  :step="0.1"
+                  :precision="1"
+                  placeholder="e.g. 6.5"
+                  controls-position="right"
+                  style="width: 170px"
+                />
               </div>
               <div class="range-labels"><span>Acidic 4.0</span><span>Neutral 7.0</span><span>Alkaline 10.0</span></div>
             </div>
@@ -302,14 +592,21 @@ onBeforeUnmount(() => {
             <div class="parameter-card">
               <div class="parameter-head">
                 <div>
-                  <strong>Soil salinity</strong>
-                  <small>Electrical conductivity, dS/m</small>
+                  <strong>Soil salinity <span class="required-mark">*</span></strong>
+                  <small>Required — auto-filled from crop salinity threshold, drives SOIL_CROP mode</small>
                 </div>
-                <el-switch v-model="useSalinity" />
               </div>
-              <div :class="['parameter-control', { disabled: !useSalinity }]">
-                <el-slider v-model="salinity" :min="0" :max="12" :step="0.1" :disabled="!useSalinity" />
-                <el-input-number v-model="salinity" :min="0" :max="12" :step="0.1" :precision="1" :disabled="!useSalinity" />
+              <div class="parameter-control">
+                <el-input-number
+                  v-model="salinity"
+                  :min="0"
+                  :max="12"
+                  :step="0.1"
+                  :precision="1"
+                  placeholder="No salinity"
+                  controls-position="right"
+                  style="width: 170px"
+                />
               </div>
               <div class="range-labels"><span>Low</span><span>Moderate</span><span>High</span></div>
             </div>
@@ -318,40 +615,37 @@ onBeforeUnmount(() => {
 
         <el-collapse-item name="crop">
           <template #title>
-            <span class="step-number">03</span>
+            <span class="step-number">04</span>
             <span class="step-title">Select Crop</span>
-            <span class="step-summary">{{ crop }} · threshold {{ cropThreshold }} dS/m</span>
+            <span class="step-summary">{{ crop || '—' }} · threshold {{ selectedCrop?.salinityThresholdRaw ?? '—' }} dS/m</span>
           </template>
           <div class="crop-row">
             <label>
               <span>Crop type</span>
-              <el-select v-model="crop">
-                <el-option v-for="(_, item) in cropThresholds" :key="item" :label="item" :value="item" />
+              <el-select v-model="crop" filterable @change="onCropChange">
+                <el-option
+                  v-for="item in cropOptions"
+                  :key="item.cropName"
+                  :label="item.cropName"
+                  :value="item.cropName"
+                />
               </el-select>
             </label>
             <div class="threshold-card">
               <small>CROP SALINITY THRESHOLD</small>
-              <strong>{{ cropThreshold }} <span>dS/m</span></strong>
-              <p>This threshold is used for suitability guidance and does not reduce the strain score.</p>
+              <strong>{{ selectedCrop?.salinityThresholdRaw ?? '--' }} <span>dS/m</span></strong>
+              <p>{{ selectedCrop?.saltTolerance || 'Tolerance info unavailable.' }}</p>
             </div>
           </div>
         </el-collapse-item>
       </el-collapse>
 
-      <div v-if="salinityExceeded" class="salinity-warning">
-        <span>!</span>
-        <p>
-          Current soil salinity exceeds the tolerance threshold for {{ crop }} and may affect normal growth.
-          Soil improvement is recommended; the system will still identify the most suitable salt-tolerant SynCom.
-        </p>
-      </div>
-
       <div class="generate-wrap">
         <button class="generate-button" type="button" :disabled="generating" @click="generateSyncom">
           <el-icon :class="{ spinning: generating }"><Setting /></el-icon>
-          <span>{{ generating ? 'ANALYZING 15,504 COMBINATIONS...' : 'GENERATE SYNCOM' }}</span>
+          <span>{{ generating ? 'RUNNING GENETIC ALGORITHM...' : 'GENERATE SYNCOM' }}</span>
         </button>
-        <p>Top 20 compatible strains · Five-member community · Pairwise interaction scoring</p>
+        <p>Top 20 candidate strains · Genetic algorithm (P=80 · pC=0.8 · pM=0.1) · Five-member community</p>
       </div>
 
       <section v-if="hasGenerated" class="results-section">
@@ -359,19 +653,43 @@ onBeforeUnmount(() => {
           <div>
             <p>RECOMMENDATION COMPLETE</p>
             <h2>Recommended Synthetic Microbial Community</h2>
+            <small>{{ locationLabel }} · mode {{ result.mode }} · Isolation {{ result.isolationSourceLevel1 || '—' }}</small>
           </div>
           <div class="result-score">
-            <small>Interaction score</small>
-            <strong>88.3</strong>
+            <small>GA fitness</small>
+            <strong>{{ result.syncom?.fitness ?? '--' }}</strong>
             <span>/ 100</span>
           </div>
         </div>
 
         <div class="metrics">
-          <div><span>20</span><small>Candidate strains</small></div>
-          <div><span>15,504</span><small>Communities evaluated</small></div>
-          <div><span>5</span><small>Selected members</small></div>
-          <div><span>High</span><small>Functional coverage</small></div>
+          <div><span>{{ result.isolationStrains }}</span><small>Strains in isolation source</small></div>
+          <div><span>{{ result.filteredStrains }}</span><small>Survive environment filter</small></div>
+          <div><span>{{ result.candidateSize }}</span><small>Candidate strains</small></div>
+          <div><span>{{ result.combinationsEvaluated?.toLocaleString() }}</span><small>Communities evaluated (P × generations)</small></div>
+        </div>
+
+        <div class="ga-banner">
+          <div class="ga-item">
+            <small>GENERATIONS</small>
+            <strong>{{ result.generations }}<span> / {{ result.maxGenerations }}</span></strong>
+          </div>
+          <div class="ga-item">
+            <small>POPULATION P</small>
+            <strong>{{ result.populationSize }}</strong>
+          </div>
+          <div class="ga-item">
+            <small>CROSSOVER pC</small>
+            <strong>{{ result.crossoverRate }}</strong>
+          </div>
+          <div class="ga-item">
+            <small>MUTATION pM</small>
+            <strong>{{ result.mutationRate }}</strong>
+          </div>
+          <div class="ga-item ga-status" :class="result.converged ? 'ok' : 'warn'">
+            <small>CONVERGENCE</small>
+            <strong>{{ result.converged ? 'CONVERGED' : 'MAX GEN REACHED' }}</strong>
+          </div>
         </div>
 
         <div class="strain-table">
@@ -379,22 +697,49 @@ onBeforeUnmount(() => {
             <span>Strain ID</span>
             <span>Genus / Species</span>
             <span>Primary function</span>
-            <span>Compatibility</span>
-            <span>Relative abundance</span>
+            <span>Total score</span>
+            <span>PGPR (NF·PS·IAA·EPS·ACC)</span>
           </div>
-          <div v-for="item in filteredStrains" :key="item.id" class="table-row">
-            <strong>{{ item.id }}</strong>
-            <em>{{ item.name }}</em>
-            <span>{{ item.trait }}</span>
-            <span class="score-cell"><i :style="{ width: `${item.score}%` }"></i><b>{{ item.score }}</b></span>
-            <span class="abundance-cell">
-              <i :style="{ width: `${item.abundance * 3.4}%`, background: item.color }"></i>
-              <b>{{ item.abundance }}%</b>
-            </span>
+          <div v-for="item in syncomMembers" :key="item.id" class="table-row">
+            <strong>{{ item.number }}</strong>
+            <em>{{ item.scientificName }}</em>
+            <span>{{ dominantFunction(item.pgprDetail) }}</span>
+            <span class="score-cell"><i :style="{ width: `${item.totalScore}%` }"></i><b>{{ item.totalScore }}</b></span>
+            <span class="pgpr-summary">{{ pgprSummary(item.pgprDetail) }}</span>
           </div>
-          <div v-if="filteredStrains.length === 0" class="empty-result">
-            No recommended member matches “{{ query }}”.
+          <div v-if="syncomMembers.length === 0" class="empty-result">
+            No strains survived the environment filter for this input.
           </div>
+        </div>
+
+        <div class="ranking-block">
+          <div class="ranking-title">
+            <strong>Strain ranking</strong>
+            <small>
+              Environment-filtered strains ranked by env × {{ result.mode === 'SOIL_CROP' ? '40%' : '30%' }}
+              + PGPR × {{ result.mode === 'SOIL_CROP' ? '60%' : '70%' }}
+            </small>
+          </div>
+          <el-table
+            :data="rankingStrains"
+            size="small"
+            border
+            max-height="420"
+            empty-text="No strains matched your query"
+          >
+            <el-table-column type="index" label="#" width="52" />
+            <el-table-column prop="number" label="Strain ID" width="130" />
+            <el-table-column prop="scientificName" label="Scientific name" min-width="220" />
+            <el-table-column label="Env" width="70" align="center">
+              <template #default="{ row }">{{ row.envScore }}</template>
+            </el-table-column>
+            <el-table-column label="PGPR" width="70" align="center">
+              <template #default="{ row }">{{ row.pgprScore }}</template>
+            </el-table-column>
+            <el-table-column label="Total" width="80" align="center" sortable>
+              <template #default="{ row }">{{ row.totalScore }}</template>
+            </el-table-column>
+          </el-table>
         </div>
 
         <div class="visual-grid">
@@ -418,7 +763,11 @@ onBeforeUnmount(() => {
               <div class="mini-icon"><el-icon><MagicStick /></el-icon></div>
               <div>
                 <h3>Microbial Interaction Network</h3>
-                <p>Pairwise relationships at pH {{ ph.toFixed(1) }} and {{ salinity.toFixed(1) }} dS/m</p>
+                <p>
+                  Pairwise relationships at pH {{ result.effectivePh ?? '—' }}
+                  and salt {{ result.effectiveSalinity ?? '—' }}
+                  (mode: {{ result.mode }})
+                </p>
               </div>
             </div>
             <div ref="networkEl" class="chart"></div>
@@ -426,6 +775,22 @@ onBeforeUnmount(() => {
               <span><i class="synergy"></i>Synergism</span>
               <span><i class="commensal"></i>Commensalism</span>
               <span><i class="neutral"></i>Neutralism</span>
+              <span><i class="competitive"></i>Competition</span>
+            </div>
+          </article>
+
+          <article class="visual-card visual-card-wide">
+            <div class="visual-title">
+              <div class="mini-icon"><el-icon><TrendCharts /></el-icon></div>
+              <div>
+                <h3>Genetic Algorithm Convergence</h3>
+                <p>Fitness evolution over {{ result.generations }} generations (P=80, pC=0.8, pM=0.1)</p>
+              </div>
+            </div>
+            <div ref="fitnessEl" class="chart"></div>
+            <div class="chart-note">
+              <el-icon><Check /></el-icon>
+              Fitness = 0.4 × mean strain score + 0.6 × mean pairwise interaction score.
             </div>
           </article>
         </div>
@@ -435,9 +800,14 @@ onBeforeUnmount(() => {
           <div>
             <strong>How this recommendation was selected</strong>
             <p>
-              Environmental compatibility (40), functional complementarity (40), and low functional redundancy
-              (20) were evaluated across every strain pair. User-entered soil measurements took priority over
-              regional defaults.
+              A genetic algorithm optimizes the SynCom: a population of {{ result.populationSize }} five-strain
+              communities evolves over {{ result.generations }} generations via selection (elite σ={{ result.parentCount }}),
+              crossover (pC={{ result.crossoverRate }}) and mutation (pM={{ result.mutationRate }}).
+              Fitness combines mean single-strain score (0.4) with pairwise interaction quality (0.6)
+              — environmental compatibility (40), functional complementarity (40) and low redundancy (20).
+              Mode: {{ result.mode }}.
+              Region: {{ locationLabel }} · Soil: {{ soilType || '—' }} · Crop: {{ crop || '—' }}
+              · Isolation: {{ result.isolationSourceLevel1 ? result.isolationSourceLevel1 + ' › ' + result.isolationSourceLevel2 + ' › ' + result.isolationSourceLevel3 : '—' }}.
             </p>
           </div>
         </div>
@@ -713,6 +1083,41 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 1px #cbd6d8 inset;
 }
 
+.isolation-grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.isolation-grid label.wide-field {
+  grid-column: 1 / -1;
+}
+
+.optional-tag {
+  display: inline-block;
+  margin-left: 9px;
+  padding: 2px 8px;
+  border: 1px solid #c9d8d5;
+  border-radius: 99px;
+  font-size: 8px;
+  font-weight: 800;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  color: #5f7d77;
+  background: #eef6f3;
+  vertical-align: 2px;
+}
+
+.isolation-hint {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  padding: 9px 13px;
+  border: 1px dashed #cfe0dc;
+  border-radius: 7px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #6b7f7a;
+  background: #f4faf8;
+}
+
 .soil-grid {
   grid-template-columns: 1fr 1fr;
 }
@@ -749,6 +1154,11 @@ onBeforeUnmount(() => {
   margin-top: 3px;
   font-size: 10px;
   color: #899497;
+}
+
+.parameter-head .required-mark {
+  color: #c0392b;
+  font-weight: 800;
 }
 
 .parameter-control {
@@ -908,6 +1318,13 @@ onBeforeUnmount(() => {
   background: linear-gradient(110deg, #254d50, #376f6b);
 }
 
+.result-heading small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #b6d6d2;
+}
+
 .result-heading p {
   color: #93d1c8;
 }
@@ -974,6 +1391,55 @@ onBeforeUnmount(() => {
 .metrics small {
   font-size: 10px;
   color: #79878a;
+}
+
+.ga-banner {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(36, 61, 67, 0.045);
+}
+
+.ga-item {
+  padding: 11px 15px;
+  border-right: 1px solid var(--line);
+  text-align: center;
+}
+
+.ga-item:last-child {
+  border-right: 0;
+}
+
+.ga-item small {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #7c898c;
+}
+
+.ga-item strong {
+  font-size: 15px;
+  color: #2c706a;
+}
+
+.ga-item strong span {
+  font-size: 10px;
+  font-weight: 500;
+  color: #8a979a;
+}
+
+.ga-status.ok strong {
+  color: #2e7d53;
+}
+
+.ga-status.warn strong {
+  color: #c98b2a;
 }
 
 .strain-table {
@@ -1079,6 +1545,10 @@ onBeforeUnmount(() => {
   box-shadow: 0 8px 24px rgba(36, 61, 67, 0.055);
 }
 
+.visual-card-wide {
+  grid-column: 1 / -1;
+}
+
 .visual-title {
   display: flex;
   align-items: center;
@@ -1150,6 +1620,48 @@ onBeforeUnmount(() => {
 .network-legend .synergy { border-color: #398b78; }
 .network-legend .commensal { border-color: #6f9f94; }
 .network-legend .neutral { border-color: #a7aeb0; border-top-style: dashed; }
+.network-legend .competitive { border-color: #c0553f; border-top-style: dashed; }
+
+.pgpr-summary {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: #5a6a6e;
+}
+
+.ranking-block {
+  margin-top: 13px;
+}
+
+.ranking-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #d8e0e1;
+  border-radius: 10px 10px 0 0;
+  background: #fff;
+}
+
+.ranking-title strong {
+  font-size: 14px;
+}
+
+.ranking-title small {
+  font-size: 10px;
+  color: #7d898c;
+}
+
+.ranking-block :deep(.el-table) {
+  border-radius: 0 0 10px 10px;
+}
+
+.ranking-block :deep(.el-table th.el-table__cell) {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: #617175;
+  text-transform: uppercase;
+  background: #edf2f2;
+}
 
 .method-note {
   display: flex;
@@ -1231,6 +1743,7 @@ onBeforeUnmount(() => {
 
   .field-grid,
   .soil-grid,
+  .isolation-grid,
   .crop-row {
     grid-template-columns: 1fr;
   }
