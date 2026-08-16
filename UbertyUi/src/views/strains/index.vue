@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { queryPageApi } from '@/api/strain'
+import { ElMessage } from 'element-plus'
+import { isolationSourceSuggestionsApi, queryPageApi } from '@/api/strain'
 
 const route = useRoute()
 const loading = ref(false)
@@ -33,11 +34,83 @@ const advancedFields = [
   ['order', 'Order'],
   ['family', 'Family'],
   ['genus', 'Genus'],
-  ['species', 'Species'],
-  ['isolationSourceLevel1', 'Isolation source level 1'],
-  ['isolationSourceLevel2', 'Isolation source level 2'],
-  ['isolationSourceLevel3', 'Isolation source level 3']
+  ['species', 'Species']
 ]
+
+/**
+ * Build suggestions for a given level. The parent values act only as an
+ * additional filter - users are free to type any value into any level at any
+ * time, and the dropdown will simply show whichever candidates match the
+ * current parent selections.
+ */
+const buildSuggestions = (level) => async (keyword, callback) => {
+  try {
+    const res = await isolationSourceSuggestionsApi({
+      levels: [level],
+      level1: filters.isolationSourceLevel1,
+      level2: filters.isolationSourceLevel2,
+      keyword
+    })
+    if (res && res.code) {
+      const list = res.data || []
+      // el-autocomplete accepts either a list of strings or a list of
+      // {value: string}; use the object form for maximum compatibility.
+      const mapped = list.map(item => ({ value: item }))
+      console.debug(
+        `[level-${level}] suggestions:`,
+        { keyword, parent1: filters.isolationSourceLevel1, parent2: filters.isolationSourceLevel2, count: mapped.length }
+      )
+      // If the user already typed a parent value but the dropdown returns
+      // nothing, surface a soft toast so they know it's a data-side
+      // "no-match" rather than a network / server failure.
+      if (mapped.length === 0) {
+        const hasParent = (level >= 2 && filters.isolationSourceLevel1)
+          || (level === 3 && filters.isolationSourceLevel2)
+        if (hasParent) {
+          const parentHint = level === 3
+            ? `${filters.isolationSourceLevel1} → ${filters.isolationSourceLevel2}`
+            : filters.isolationSourceLevel1
+          announceNoMatch(level, parentHint, keyword)
+        }
+      }
+      callback(mapped)
+    } else {
+      console.warn('[isolation-source suggestions] non-success response', res)
+      callback([])
+    }
+  } catch (err) {
+    console.error('[isolation-source suggestions] failed', err)
+    ElMessage.error(`Autocomplete failed: ${err?.message || err}`)
+    callback([])
+  }
+}
+
+const level1Suggestions = buildSuggestions(1)
+const level2Suggestions = buildSuggestions(2)
+const level3Suggestions = buildSuggestions(3)
+
+// De-duplicate "no candidates" warnings: el-autocomplete's fetch-suggestions
+// may fire multiple times for the same input (focus + typing + debounce), and
+// Element Plus's ElMessage stacks each invocation, which is noisy. Keep a
+// short-lived cache keyed by (level, parentHint, keyword) so we only toast
+// once per 1.5s window. `grouping: true` is a belt-and-braces duplicate.
+let lastNoMatchKey = ''
+let lastNoMatchAt = 0
+const NO_MATCH_DEDUP_MS = 1500
+
+const announceNoMatch = (level, parentHint, keyword) => {
+  const key = `${level}|${parentHint}|${keyword || ''}`
+  const now = Date.now()
+  if (key === lastNoMatchKey && (now - lastNoMatchAt) < NO_MATCH_DEDUP_MS) {
+    return
+  }
+  lastNoMatchKey = key
+  lastNoMatchAt = now
+  ElMessage.warning({
+    message: `No level-${level} values found under "${parentHint}". Try clearing or adjusting the parent filter.`,
+    grouping: true
+  })
+}
 
 const detailItems = computed(() => [
   ['Strain ID', currentStrain.value.number],
@@ -147,6 +220,40 @@ watch(() => route.path, path => {
           <el-form-item v-for="[key, label] in advancedFields" :key="key" :label="label">
             <el-input v-model="filters[key]" clearable @keyup.enter="queryPage" />
           </el-form-item>
+
+          <el-form-item label="Isolation source level 1">
+            <el-autocomplete
+              v-model="filters.isolationSourceLevel1"
+              :fetch-suggestions="level1Suggestions"
+              placeholder="e.g. Environmental"
+              clearable
+              trigger-on-focus
+              class="iso-input"
+              @keyup.enter="queryPage"
+            />
+          </el-form-item>
+          <el-form-item label="Isolation source level 2">
+            <el-autocomplete
+              v-model="filters.isolationSourceLevel2"
+              :fetch-suggestions="level2Suggestions"
+              :placeholder="filters.isolationSourceLevel1 ? `Within ${filters.isolationSourceLevel1}` : 'Optional'"
+              clearable
+              trigger-on-focus
+              class="iso-input"
+              @keyup.enter="queryPage"
+            />
+          </el-form-item>
+          <el-form-item label="Isolation source level 3">
+            <el-autocomplete
+              v-model="filters.isolationSourceLevel3"
+              :fetch-suggestions="level3Suggestions"
+              :placeholder="filters.isolationSourceLevel2 ? `Within ${filters.isolationSourceLevel2}` : 'Optional'"
+              clearable
+              trigger-on-focus
+              class="iso-input"
+              @keyup.enter="queryPage"
+            />
+          </el-form-item>
         </template>
         <el-form-item>
           <el-button type="primary" @click="pagination.page = 1; queryPage()">Search</el-button>
@@ -230,6 +337,10 @@ h1 {
 
 .search-card {
   margin-bottom: 18px;
+}
+
+.iso-input {
+  width: 200px;
 }
 
 .el-pagination {

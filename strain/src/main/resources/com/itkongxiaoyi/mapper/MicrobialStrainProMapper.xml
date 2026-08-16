@@ -56,6 +56,57 @@
         FROM microbial_strains_pro
     </select>
 
+    <select id="findDistinctIsolationSourceLevels" resultType="string">
+        SELECT DISTINCT level
+        FROM (
+            <foreach collection="levels" item="lvl" separator=" UNION ALL ">
+                SELECT
+                    <choose>
+                        <when test="lvl == 1">isolation_source_level_1</when>
+                        <when test="lvl == 2">isolation_source_level_2</when>
+                        <when test="lvl == 3">isolation_source_level_3</when>
+                    </choose>
+                    AS level
+                FROM microbial_strains_pro
+                WHERE
+                    <choose>
+                        <when test="lvl == 1">
+                            isolation_source_level_1 IS NOT NULL AND isolation_source_level_1 != ''
+                            <if test="keyword != null and keyword != ''">
+                                AND isolation_source_level_1 LIKE concat('%', #{keyword}, '%')
+                            </if>
+                        </when>
+                        <when test="lvl == 2">
+                            isolation_source_level_1 IS NOT NULL AND isolation_source_level_1 != ''
+                            AND isolation_source_level_2 IS NOT NULL AND isolation_source_level_2 != ''
+                            <if test="level1 != null and level1 != ''">
+                                AND isolation_source_level_1 LIKE concat('%', #{level1}, '%')
+                            </if>
+                            <if test="keyword != null and keyword != ''">
+                                AND isolation_source_level_2 LIKE concat('%', #{keyword}, '%')
+                            </if>
+                        </when>
+                        <when test="lvl == 3">
+                            isolation_source_level_1 IS NOT NULL AND isolation_source_level_1 != ''
+                            AND isolation_source_level_2 IS NOT NULL AND isolation_source_level_2 != ''
+                            AND isolation_source_level_3 IS NOT NULL AND isolation_source_level_3 != ''
+                            <if test="level1 != null and level1 != ''">
+                                AND isolation_source_level_1 LIKE concat('%', #{level1}, '%')
+                            </if>
+                            <if test="level2 != null and level2 != ''">
+                                AND isolation_source_level_2 LIKE concat('%', #{level2}, '%')
+                            </if>
+                            <if test="keyword != null and keyword != ''">
+                                AND isolation_source_level_3 LIKE concat('%', #{keyword}, '%')
+                            </if>
+                        </when>
+                    </choose>
+            </foreach>
+        ) AS combined
+        WHERE level IS NOT NULL AND level != ''
+        ORDER BY level ASC
+    </select>
+
     <insert id="batchInsert">
         INSERT INTO microbial_strains_pro (
             number, scientific_name, `dsm-number`, strain_number, type_strain,
