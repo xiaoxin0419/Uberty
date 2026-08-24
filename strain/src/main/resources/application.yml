@@ -5,10 +5,10 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/halalkalibac
+    url: jdbc:mysql://60.205.177.186:3306/uberty
     username: root
     # 0开头必须加引号 ''
-    password: '041900'
+    password: mysql_KSskQa
 
   servlet:
     multipart:
