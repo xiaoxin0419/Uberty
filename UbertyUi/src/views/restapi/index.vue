@@ -7,12 +7,6 @@ const endpoints = [
     params: 'page, pageSize, scientificName, strainNumber, strainId, domain, phylum, classField, order, family, genus, species, isolationSourceLevel1–3'
   },
   {
-    method: 'POST',
-    path: '/api/strain/imports',
-    description: 'Import the 28-column microbial_strains_pro Excel format. Column A starts with Scientific name; the internal strain ID is generated automatically.',
-    params: 'multipart/form-data field: file'
-  },
-  {
     method: 'GET',
     path: '/api/strain/export',
     description: 'Export all microbial_strains_pro records as Excel.',
@@ -29,12 +23,6 @@ const endpoints = [
     path: '/api/statistics',
     description: 'Get strain and taxonomy totals.',
     params: 'None'
-  },
-  {
-    method: 'POST',
-    path: '/api/ai/chat',
-    description: 'Ask the Uberty AI assistant about strains.',
-    params: 'JSON body defined by the AI chat client'
   }
 ]
 </script>
