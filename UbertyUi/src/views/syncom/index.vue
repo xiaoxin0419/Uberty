@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 import {
   ArrowDown,
@@ -18,8 +18,14 @@ import {
   fetchSyncomMetaApi,
   recommendSyncomApi
 } from '@/api/syncom'
+import { searchStrainsApi } from '@/api/strain'
 
 const query = ref('')
+const selectedFunctionTargets = ref([])
+const strainMatches = ref([])
+const searchLoading = ref(false)
+const searchDropdownOpen = ref(false)
+const searchHasRun = ref(false)
 const province = ref('')
 const city = ref('')
 const soilType = ref('')
@@ -44,6 +50,25 @@ let networkChart
 let fitnessChart
 
 const nodeColors = ['#2d7580', '#4e998b', '#b8756a', '#8e708e', '#b45f5c']
+const interactionLineStyles = {
+  Synergism: { color: '#398b78', width: 2.6, type: 'solid' },
+  Commensalism: { color: '#6f9f94', width: 1.8, type: 'solid' },
+  Neutralism: { color: '#a7aeb0', width: 1.8, type: 'dotted' },
+  Competition: { color: '#d08a38', width: 1.8, type: 'dashed' },
+  Antagonism: { color: '#c0553f', width: 2.4, type: 'solid' }
+}
+
+const FUNCTION_TARGETS = [
+  { key: 'nitrogenFixation', label: '固氮', description: 'Nitrogen fixation', aliases: ['固氮', 'nitrogen fixation', 'nf'] },
+  { key: 'phosphateSolubilization', label: '解磷', description: 'Phosphate solubilization', aliases: ['解磷', 'phosphate solubilization', 'ps'] },
+  { key: 'iaa', label: 'IAA', description: 'IAA production', aliases: ['iaa'] },
+  { key: 'eps', label: 'EPS', description: 'EPS production', aliases: ['eps'] },
+  { key: 'acc', label: 'ACC', description: 'ACC deaminase', aliases: ['acc', 'acc deaminase'] }
+]
+let searchDebounceTimer
+let searchBlurTimer
+let latestSearchRequest = 0
+let suppressNextQueryWatch = false
 
 // ---- 级联元数据（来自后端 /api/syncom/meta，soil_properties_info / crop_tolerance_info） ----
 const meta = ref({ provinces: [], crops: [] })
@@ -82,15 +107,167 @@ const inputMode = computed(() => {
   return 'Waiting for input…'
 })
 
+const normalizedQuery = computed(() => query.value.trim().toLowerCase())
+const matchingFunctionTargets = computed(() => {
+  const keyword = normalizedQuery.value
+  if (!keyword) return []
+  return FUNCTION_TARGETS.filter((target) =>
+    target.aliases.some((alias) => alias.includes(keyword) || keyword === alias)
+  )
+})
+const showSearchDropdown = computed(() =>
+  searchDropdownOpen.value && Boolean(normalizedQuery.value) && (
+    searchLoading.value
+    || searchHasRun.value
+    || matchingFunctionTargets.value.length > 0
+  )
+)
+
+const exactFunctionTarget = (keyword) => FUNCTION_TARGETS.find((target) =>
+  target.aliases.includes(keyword.trim().toLowerCase())
+)
+
+const addFunctionTarget = (target) => {
+  if (!selectedFunctionTargets.value.some((item) => item.key === target.key)) {
+    selectedFunctionTargets.value.push(target)
+  }
+  query.value = ''
+  strainMatches.value = []
+  searchDropdownOpen.value = false
+  searchHasRun.value = false
+}
+
+const removeFunctionTarget = (key) => {
+  selectedFunctionTargets.value = selectedFunctionTargets.value.filter((item) => item.key !== key)
+}
+
+const runStrainSearch = async () => {
+  const keyword = query.value.trim()
+  if (!keyword) {
+    strainMatches.value = []
+    searchHasRun.value = false
+    return
+  }
+
+  const currentRanking = result.value?.ranking || []
+  if (currentRanking.length) {
+    const normalized = keyword.toLowerCase()
+    strainMatches.value = currentRanking.filter((item) =>
+      [item.number, item.scientificName, item.genus, item.species]
+        .some((value) => String(value || '').toLowerCase().includes(normalized))
+    ).slice(0, 8)
+    searchLoading.value = false
+    searchHasRun.value = true
+    searchDropdownOpen.value = true
+    return
+  }
+
+  const requestId = ++latestSearchRequest
+  searchLoading.value = true
+  searchDropdownOpen.value = true
+  try {
+    const res = await searchStrainsApi(keyword)
+    if (requestId !== latestSearchRequest) return
+    strainMatches.value = res?.code ? (res.data?.rows || []) : []
+    searchHasRun.value = true
+  } catch (err) {
+    if (requestId === latestSearchRequest) {
+      strainMatches.value = []
+      searchHasRun.value = true
+    }
+    console.error('[syncom] strain search failed', err)
+  } finally {
+    if (requestId === latestSearchRequest) searchLoading.value = false
+  }
+}
+
+const selectStrainMatch = (strain) => {
+  suppressNextQueryWatch = true
+  query.value = strain.scientificName || strain.number || ''
+  strainMatches.value = []
+  searchDropdownOpen.value = false
+  searchHasRun.value = false
+}
+
+const submitDesignSearch = async () => {
+  const target = exactFunctionTarget(query.value)
+  if (target) {
+    addFunctionTarget(target)
+    return
+  }
+
+  if (!query.value.trim() && selectedFunctionTargets.value.length) {
+    if (!hasGenerated.value || !result.value?.ranking) {
+      ElMessage.warning('请先生成 SynCom，再按功能目标筛选环境适配后的菌株')
+      return
+    }
+
+    await nextTick()
+    document.querySelector('.ranking-block')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    })
+    if (rankingStrains.value.length) {
+      ElMessage.success(`已筛选出 ${rankingStrains.value.length} 株符合全部功能目标的前25%菌株`)
+    } else {
+      ElMessage.warning('当前候选池中没有同时符合全部功能目标的前25%菌株')
+    }
+    return
+  }
+
+  if (!query.value.trim()) {
+    ElMessage.warning('请输入菌株名称、编号，或先添加功能目标')
+    return
+  }
+  await runStrainSearch()
+}
+
+const openSearchDropdown = () => {
+  clearTimeout(searchBlurTimer)
+  if (normalizedQuery.value) searchDropdownOpen.value = true
+}
+
+const closeSearchDropdown = () => {
+  searchBlurTimer = setTimeout(() => {
+    searchDropdownOpen.value = false
+  }, 150)
+}
+
+watch(query, (value) => {
+  clearTimeout(searchDebounceTimer)
+  if (suppressNextQueryWatch) {
+    suppressNextQueryWatch = false
+    return
+  }
+  const keyword = value.trim()
+  if (!keyword) {
+    latestSearchRequest++
+    strainMatches.value = []
+    searchLoading.value = false
+    searchHasRun.value = false
+    searchDropdownOpen.value = false
+    return
+  }
+
+  searchDropdownOpen.value = true
+  searchHasRun.value = false
+  searchDebounceTimer = setTimeout(runStrainSearch, 300)
+})
+
 const rankingStrains = computed(() => {
   const keyword = query.value.trim().toLowerCase()
   const list = result.value?.ranking || []
-  if (!keyword) return list
-  return list.filter((item) =>
-    [item.number, item.scientificName, item.genus, item.species,
-     item.isolationSourceLevel1, item.isolationSourceLevel2, item.isolationSourceLevel3]
-      .some((value) => String(value || '').toLowerCase().includes(keyword))
-  )
+  if (keyword) {
+    return list.filter((item) =>
+      [item.number, item.scientificName, item.genus, item.species,
+       item.isolationSourceLevel1, item.isolationSourceLevel2, item.isolationSourceLevel3]
+        .some((value) => String(value || '').toLowerCase().includes(keyword))
+    )
+  }
+  if (!selectedFunctionTargets.value.length) return list
+  return list.filter((item) => selectedFunctionTargets.value.every((target) =>
+    Number(item.pgprDetail?.[target.key]) === 20
+  ))
 })
 const syncomMembers = computed(() => result.value?.syncom?.members || [])
 const pairwise = computed(() => result.value?.syncom?.pairwise || [])
@@ -348,21 +525,31 @@ const renderCharts = () => {
     y: [85, 50, 130, 210, 225][index],
     itemStyle: { color: nodeColors[index % nodeColors.length], borderColor: '#fff', borderWidth: 2 }
   }))
-  const links = pairwise.value.map((p) => ({
-    source: String(p.strainAId),
-    target: String(p.strainBId),
-    value: p.total,
-    relation: p.relation,
-    env: p.envScore,
-    comp: p.complementScore,
-    redun: p.redundancyScore,
-    lineStyle: {
-      color: p.total >= 90 ? '#398b78' : p.total >= 75 ? '#6f9f94' : p.total >= 60 ? '#a7aeb0' : '#c0553f',
-      width: p.total >= 90 ? 2.6 : 1.6,
-      type: p.total >= 75 ? 'solid' : 'dashed',
-      opacity: 0.8
+  const links = pairwise.value.map((p) => {
+    const relation = p.relation || (p.total >= 90
+      ? 'Synergism'
+      : p.total >= 75
+        ? 'Commensalism'
+        : p.total >= 60
+          ? 'Neutralism'
+          : p.total >= 40
+            ? 'Competition'
+            : 'Antagonism')
+
+    return {
+      source: String(p.strainAId),
+      target: String(p.strainBId),
+      value: p.total,
+      relation,
+      env: p.envScore,
+      comp: p.complementScore,
+      redun: p.redundancyScore,
+      lineStyle: {
+        ...interactionLineStyles[relation],
+        opacity: 0.9
+      }
     }
-  }))
+  })
 
   networkChart = echarts.init(networkEl.value)
   networkChart.setOption({
@@ -446,6 +633,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(searchDebounceTimer)
+  clearTimeout(searchBlurTimer)
   window.removeEventListener('resize', resizeCharts)
   radarChart?.dispose()
   networkChart?.dispose()
@@ -472,16 +661,76 @@ onBeforeUnmount(() => {
 
       <div class="search-row">
         <label for="microbe-search">Microbe Design Search</label>
-        <div class="search-box">
-          <input
-            id="microbe-search"
-            v-model="query"
-            type="search"
-            placeholder="Search microbes, isolation sources, or functions..."
-          />
-          <button type="button" aria-label="Search">
-            <el-icon><Search /></el-icon>
-          </button>
+        <div class="search-control">
+          <div class="search-box">
+            <input
+              id="microbe-search"
+              v-model="query"
+              type="search"
+              autocomplete="off"
+              placeholder="Search strain names, numbers, or NF / PS / IAA / EPS / ACC..."
+              @focus="openSearchDropdown"
+              @blur="closeSearchDropdown"
+              @keyup.enter.prevent="submitDesignSearch"
+              @keyup.esc="searchDropdownOpen = false"
+            />
+            <button type="button" aria-label="Search" :disabled="searchLoading" @click="submitDesignSearch">
+              <el-icon><Search /></el-icon>
+            </button>
+          </div>
+
+          <div v-if="showSearchDropdown" class="search-suggestions">
+            <div v-if="matchingFunctionTargets.length" class="suggestion-group">
+              <strong>功能目标</strong>
+              <button
+                v-for="target in matchingFunctionTargets"
+                :key="target.key"
+                type="button"
+                class="suggestion-item"
+                @mousedown.prevent="addFunctionTarget(target)"
+              >
+                <span>{{ target.label }}</span>
+                <small>{{ target.description }}</small>
+              </button>
+            </div>
+
+            <div class="suggestion-group">
+              <strong>匹配菌株</strong>
+              <div v-if="searchLoading" class="search-state">正在搜索...</div>
+              <template v-else>
+                <button
+                  v-for="strain in strainMatches"
+                  :key="strain.id"
+                  type="button"
+                  class="suggestion-item strain-suggestion"
+                  @mousedown.prevent="selectStrainMatch(strain)"
+                >
+                  <span>{{ strain.scientificName || strain.number || '-' }}</span>
+                  <small>
+                    编号 {{ strain.number || '-' }}
+                    <template v-if="strain.strainNumber"> · {{ strain.strainNumber }}</template>
+                  </small>
+                </button>
+                <div v-if="searchHasRun && strainMatches.length === 0" class="search-state">
+                  未找到匹配菌株
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <div v-if="selectedFunctionTargets.length" class="function-targets">
+            <span>功能目标</span>
+            <el-tag
+              v-for="target in selectedFunctionTargets"
+              :key="target.key"
+              closable
+              effect="plain"
+              type="success"
+              @close="removeFunctionTarget(target.key)"
+            >
+              {{ target.label }} · {{ target.description }} · 前25%
+            </el-tag>
+          </div>
         </div>
       </div>
 
@@ -776,6 +1025,7 @@ onBeforeUnmount(() => {
               <span><i class="commensal"></i>Commensalism</span>
               <span><i class="neutral"></i>Neutralism</span>
               <span><i class="competitive"></i>Competition</span>
+              <span><i class="antagonistic"></i>Antagonism</span>
             </div>
           </article>
 
@@ -923,6 +1173,11 @@ onBeforeUnmount(() => {
   font-weight: 650;
 }
 
+.search-control {
+  position: relative;
+  min-width: 0;
+}
+
 .search-box {
   display: flex;
   height: 48px;
@@ -952,8 +1207,99 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.search-box button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .search-box .el-icon {
   font-size: 21px;
+}
+
+.search-suggestions {
+  position: absolute;
+  z-index: 20;
+  top: 54px;
+  right: 0;
+  left: 0;
+  max-height: 360px;
+  padding: 8px;
+  overflow-y: auto;
+  border: 1px solid #d2dddd;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 16px 38px rgba(35, 62, 67, 0.16);
+}
+
+.suggestion-group + .suggestion-group {
+  padding-top: 8px;
+  margin-top: 8px;
+  border-top: 1px solid #e6ecec;
+}
+
+.suggestion-group > strong {
+  display: block;
+  padding: 5px 10px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #778789;
+}
+
+.suggestion-item {
+  display: flex;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.suggestion-item:hover,
+.suggestion-item:focus-visible {
+  background: #eef6f4;
+}
+
+.suggestion-item span {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion-item small {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: #718184;
+}
+
+.search-state {
+  padding: 14px 10px;
+  font-size: 12px;
+  color: #7b898b;
+  text-align: center;
+}
+
+.function-targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.function-targets > span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #607376;
 }
 
 .mode-strip {
@@ -1600,6 +1946,7 @@ onBeforeUnmount(() => {
 
 .network-legend {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 18px;
   font-size: 9px;
@@ -1619,8 +1966,9 @@ onBeforeUnmount(() => {
 
 .network-legend .synergy { border-color: #398b78; }
 .network-legend .commensal { border-color: #6f9f94; }
-.network-legend .neutral { border-color: #a7aeb0; border-top-style: dashed; }
-.network-legend .competitive { border-color: #c0553f; border-top-style: dashed; }
+.network-legend .neutral { border-color: #a7aeb0; border-top-style: dotted; }
+.network-legend .competitive { border-color: #d08a38; border-top-style: dashed; }
+.network-legend .antagonistic { border-color: #c0553f; border-top-width: 3px; }
 
 .pgpr-summary {
   font-size: 10px;

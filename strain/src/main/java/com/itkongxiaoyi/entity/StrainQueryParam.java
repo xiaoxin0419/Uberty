@@ -6,6 +6,8 @@ import lombok.Data;
 public class StrainQueryParam {
     private Integer page = 1;
     private Integer pageSize = 10;
+    /** Unified fuzzy keyword for strain number, external strain number, or scientific name. */
+    private String keyword;
     private String scientificName;
     private String strainNumber;
     private String strainId;

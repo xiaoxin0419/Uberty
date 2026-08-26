@@ -4,6 +4,11 @@ export const queryPageApi = (params) => {
   return request.get('/api/strain/page', { params })
 }
 
+/** Fuzzy search by internal number, external strain number, or scientific name. */
+export const searchStrainsApi = (keyword, pageSize = 8) => {
+  return queryPageApi({ keyword, page: 1, pageSize })
+}
+
 /**
  * Fetch deduped isolation-source candidates for the cascade autocomplete.
  * @param {Object} params
