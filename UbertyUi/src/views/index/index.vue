@@ -43,12 +43,6 @@ const openModule = (path) => {
         <p class="platform-name">Synthetic Microbiome Intelligent Recommendation Platform</p>
       </div>
 
-      <div class="hero-copy">
-        <p class="eyebrow">MICROBIOME INTELLIGENCE</p>
-        <h2>Intelligent recommendations.<br />Precise matching.<br />A stronger agricultural future.</h2>
-        <div class="accent-line"></div>
-        <p class="value-line">Data-driven <span>·</span> Intelligent algorithms <span>·</span> Scientific decisions</p>
-      </div>
     </section>
 
     <section class="module-grid" aria-label="Uberty platform modules">
@@ -302,55 +296,12 @@ const openModule = (path) => {
   color: rgba(248, 244, 233, 0.88);
 }
 
-.hero-copy {
-  align-self: end;
-  padding-top: 24px;
-}
-
-.eyebrow {
-  margin: 0 0 16px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.28em;
-  color: #f5bd64;
-}
-
-.hero-copy h2 {
-  max-width: 800px;
-  margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(35px, 3.45vw, 60px);
-  font-weight: 400;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
-  text-shadow: 0 4px 22px rgba(0, 0, 0, 0.32);
-}
-
-.accent-line {
-  width: 76px;
-  height: 4px;
-  margin: 24px 0 20px;
-  background: #e9a43b;
-}
-
-.value-line {
-  margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(16px, 1.35vw, 22px);
-  color: rgba(248, 244, 233, 0.84);
-}
-
-.value-line span {
-  padding: 0 13px;
-  color: #efb55c;
-}
-
 .module-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
   max-width: 1480px;
-  padding: 28px clamp(42px, 6vw, 96px) 38px;
+  padding: 192px clamp(42px, 6vw, 96px) 38px;
   margin: 0 auto;
 }
 
@@ -359,8 +310,8 @@ const openModule = (path) => {
   display: grid;
   grid-template-columns: 82px 1fr;
   gap: 20px;
-  min-height: 225px;
-  padding: 30px 30px 28px;
+  min-height: 185px;
+  padding: 18px 30px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 20px;
@@ -596,10 +547,6 @@ const openModule = (path) => {
     gap: 36px;
   }
 
-  .hero-copy {
-    max-width: 800px;
-  }
-
   .module-grid {
     grid-template-columns: 1fr;
   }
@@ -646,14 +593,10 @@ const openModule = (path) => {
     height: 88px;
   }
 
-  .value-line span {
-    padding: 0 5px;
-  }
-
   .module-card {
     grid-template-columns: 58px 1fr;
     gap: 14px;
-    padding: 24px 20px;
+    padding: 18px 20px;
   }
 
   .module-icon {

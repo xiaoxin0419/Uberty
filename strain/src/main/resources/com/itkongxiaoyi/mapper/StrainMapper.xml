@@ -14,6 +14,37 @@
             `Genome sequences Assembly level`
         FROM microbial_strains_pro
         <where>
+            <if test="queryGroups != null and queryGroups.size() > 0">
+                AND
+                <foreach collection="queryGroups" item="group" open="(" close=")" separator=" OR ">
+                    <foreach collection="group" item="condition" open="(" close=")" separator=" AND ">
+                        <choose>
+                            <when test="condition.operator == 'contains'">
+                                ${condition.column} LIKE concat('%', #{condition.likeValue}, '%') ESCAPE '!'
+                            </when>
+                            <when test="condition.operator == 'notContains'">
+                                ${condition.column} NOT LIKE concat('%', #{condition.likeValue}, '%') ESCAPE '!'
+                            </when>
+                            <when test="condition.operator == 'startsWith'">
+                                ${condition.column} LIKE concat(#{condition.likeValue}, '%') ESCAPE '!'
+                            </when>
+                            <when test="condition.operator == 'equals'">
+                                ${condition.column} = #{condition.value}
+                            </when>
+                            <when test="condition.operator == 'notEquals'">
+                                ${condition.column} &lt;&gt; #{condition.value}
+                            </when>
+                            <when test="condition.operator == 'isEmpty'">
+                                (${condition.column} IS NULL OR TRIM(${condition.column}) = '')
+                            </when>
+                            <when test="condition.operator == 'notEmpty'">
+                                (${condition.column} IS NOT NULL AND TRIM(${condition.column}) &lt;&gt; '')
+                            </when>
+                            <otherwise>1 = 0</otherwise>
+                        </choose>
+                    </foreach>
+                </foreach>
+            </if>
             <if test="keyword != null and keyword != ''">
                 AND (
                     number LIKE concat('%', #{keyword}, '%')

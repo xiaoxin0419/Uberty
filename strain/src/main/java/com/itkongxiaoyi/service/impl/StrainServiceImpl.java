@@ -28,6 +28,19 @@ public class StrainServiceImpl implements StrainService {
 
     @Override
     public PageBean page(StrainQueryParam param) {
+        if (param.getQueryGroups() != null) {
+            if (param.getQueryGroups().size() > 10) throw invalidQuery();
+            int count = 0;
+            for (var group : param.getQueryGroups()) {
+                if (group == null || group.isEmpty()) throw invalidQuery();
+                count += group.size();
+                if (count > 50) throw invalidQuery();
+                for (var condition : group) {
+                    if (condition == null) throw invalidQuery();
+                    condition.validate();
+                }
+            }
+        }
         if (param.getPage() == null || param.getPageSize() == null) {
             param.setPage(1);
             param.setPageSize(10);
@@ -36,6 +49,12 @@ public class StrainServiceImpl implements StrainService {
         List<MicrobialStrainPro> strains = strainMapper.list(param);
         Page<MicrobialStrainPro> page = (Page<MicrobialStrainPro>) strains;
         return new PageBean(page.getTotal(), page.getResult());
+    }
+
+    private org.springframework.web.server.ResponseStatusException invalidQuery() {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "Use non-empty query groups, with at most 10 groups and 50 conditions");
     }
 
     @Override

@@ -16,7 +16,7 @@ const routes = [
     children: [
       { path: '/index', component: Index },
       { path: '/strains', component: Strains },
-      { path: '/strains/advanced-search', redirect: '/strains' },
+      { path: '/strains/advanced-search', component: () => import('@/views/strains/AdvancedSearch.vue') },
       { path: '/strains/isolation-source-search', redirect: '/strains' },
       { path: '/syncom', component: Syncom },
       { path: '/restapi', component: RestApi },

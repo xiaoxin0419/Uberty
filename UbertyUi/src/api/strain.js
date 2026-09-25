@@ -1,5 +1,7 @@
 import request from '@/utils/request'
 
+export const advancedSearchApi = (query) => request.post('/api/strain/advanced', query)
+
 export const queryPageApi = (params) => {
   return request.get('/api/strain/page', { params })
 }
