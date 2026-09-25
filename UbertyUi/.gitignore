@@ -1,28 +1,27 @@
-# Logs
-logs
+# Dependencies and frontend build output
+/node_modules/
+/dist/
+/dist-ssr/
+/coverage/
+/.vite/
+/.eslintcache
+
+# Browser test artifacts
+/cypress/videos/
+/cypress/screenshots/
+
+# Also used by the lint script via --ignore-path .gitignore.
+# Keep local and generated files out of linting as well as Git.
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-
-node_modules
-.DS_Store
-dist
-dist-ssr
-coverage
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
 *.local
-
-/cypress/videos/
-/cypress/screenshots/
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
