@@ -17,14 +17,6 @@ spring:
       #单次请求所有文件最大可上传的大小，默认时10MB
       max-request-size: 100MB
 
-  # Spring AI Ollama 配置（远程服务器）
-  ai:
-    ollama:
-      base-url: http://192.168.50.13:11434
-      chat:
-        options:
-          model: qwen2.5:1.5b
-
 #mybatis配置
 mybatis:
   configuration:
