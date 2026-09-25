@@ -11,9 +11,5 @@ export const fetchCitiesApi = (province) =>
 export const fetchSoilTypesApi = (province, city) =>
   request.get('/syncom/soil-types', { params: { province, city } })
 
-/** 隔离源级联字典：返回 { level1: [], level2: [], level3: [] } */
-export const fetchIsolationSourcesApi = (params = {}) =>
-  request.get('/syncom/isolation-sources', { params })
-
 /** 执行 SynCom 推荐 */
 export const recommendSyncomApi = (data) => request.post('/syncom/recommend', data)

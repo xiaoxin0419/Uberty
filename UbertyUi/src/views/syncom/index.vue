@@ -13,7 +13,6 @@ import {
 import { ElMessage } from 'element-plus'
 import {
   fetchCitiesApi,
-  fetchIsolationSourcesApi,
   fetchSoilTypesApi,
   fetchSyncomMetaApi,
   recommendSyncomApi
@@ -32,16 +31,10 @@ const soilType = ref('')
 const crop = ref('')
 const ph = ref(null)
 const salinity = ref(null)
-const isolationLevel1 = ref('')
-const isolationLevel2 = ref('')
-const isolationLevel3 = ref('')
-const isolationLevel1Options = ref([])
-const isolationLevel2Options = ref([])
-const isolationLevel3Options = ref([])
 const generating = ref(false)
 const hasGenerated = ref(false)
 const result = ref(null)
-const activePanels = ref(['location', 'isolation', 'soil', 'crop'])
+const activePanels = ref(['location', 'soil', 'crop'])
 const radarEl = ref()
 const networkEl = ref()
 const fitnessEl = ref()
@@ -93,16 +86,9 @@ const locationLabel = computed(() => {
   return parts.length ? parts.join(' › ') : '—'
 })
 
-const isolationLabel = computed(() => {
-  const parts = [isolationLevel1.value, isolationLevel2.value, isolationLevel3.value].filter(Boolean)
-  return parts.length ? parts.join(' › ') : '—'
-})
-
 const inputMode = computed(() => {
   if (result.value) {
-    return result.value.mode === 'SOIL_CROP'
-      ? 'Region + soil environment + crop'
-      : 'Isolation source only (pH optional)'
+    return 'Region + soil environment + crop'
   }
   return 'Waiting for input…'
 })
@@ -259,8 +245,7 @@ const rankingStrains = computed(() => {
   const list = result.value?.ranking || []
   if (keyword) {
     return list.filter((item) =>
-      [item.number, item.scientificName, item.genus, item.species,
-       item.isolationSourceLevel1, item.isolationSourceLevel2, item.isolationSourceLevel3]
+      [item.number, item.scientificName, item.genus, item.species]
         .some((value) => String(value || '').toLowerCase().includes(keyword))
     )
   }
@@ -335,49 +320,6 @@ const onCropChange = () => {
   const mid = (Number(min) + Number(max)) / 2
   salinity.value = Math.round(mid * 10) / 10
   ElMessage.info(`Auto-applied crop salinity threshold: ${salinity.value} dS/m → SOIL_CROP mode`)
-}
-
-/**
- * 联动刷新隔离源三级下拉：把当前已选的三级值传给接口，
- * 任意已选级别都会过滤其余两个级别的可选项（顺序无关，先选哪级都可以）。
- */
-const syncIsolationOptions = async () => {
-  try {
-    const res = await fetchIsolationSourcesApi({
-      level1: isolationLevel1.value || undefined,
-      level2: isolationLevel2.value || undefined,
-      level3: isolationLevel3.value || undefined
-    })
-    if (res && res.code) {
-      isolationLevel1Options.value = res.data.level1 || []
-      isolationLevel2Options.value = res.data.level2 || []
-      isolationLevel3Options.value = res.data.level3 || []
-      // 若某级已选值不再符合联动过滤结果，则自动清空，避免残留无效选项
-      if (isolationLevel1.value && !isolationLevel1Options.value.includes(isolationLevel1.value)) isolationLevel1.value = ''
-      if (isolationLevel2.value && !isolationLevel2Options.value.includes(isolationLevel2.value)) isolationLevel2.value = ''
-      if (isolationLevel3.value && !isolationLevel3Options.value.includes(isolationLevel3.value)) isolationLevel3.value = ''
-      // 已选两个级别后，剩余级别若只剩唯一匹配项，则自动选中（锁定最后一个）
-      autoSelectSoleLevel()
-    }
-  } catch (err) {
-    console.error('[syncom] sync isolation options failed', err)
-  }
-}
-
-/**
- * 任意两个级别已选定时，若剩余那个级别的可选项只剩一个，则自动选中它。
- * 直接赋值 v-model 不会触发 el-select 的 change，因此不会引起循环刷新。
- */
-const autoSelectSoleLevel = () => {
-  const selectedCount = [isolationLevel1.value, isolationLevel2.value, isolationLevel3.value].filter(Boolean).length
-  if (selectedCount !== 2) return
-  if (!isolationLevel1.value && isolationLevel1Options.value.length === 1) {
-    isolationLevel1.value = isolationLevel1Options.value[0]
-  } else if (!isolationLevel2.value && isolationLevel2Options.value.length === 1) {
-    isolationLevel2.value = isolationLevel2Options.value[0]
-  } else if (!isolationLevel3.value && isolationLevel3Options.value.length === 1) {
-    isolationLevel3.value = isolationLevel3Options.value[0]
-  }
 }
 
 const loadMeta = async () => {
@@ -594,9 +536,6 @@ const generateSyncom = async () => {
       city: city.value,
       soilType: soilType.value,
       crop: crop.value,
-      isolationSourceLevel1: isolationLevel1.value,
-      isolationSourceLevel2: isolationLevel2.value,
-      isolationSourceLevel3: isolationLevel3.value,
       ph: ph.value,
       salinity: salinity.value
     })
@@ -629,7 +568,6 @@ window.addEventListener('resize', resizeCharts)
 
 onMounted(() => {
   loadMeta()
-  syncIsolationOptions()
 })
 
 onBeforeUnmount(() => {
@@ -655,7 +593,7 @@ onBeforeUnmount(() => {
         <div>
           <p>UBERTY SYNTHETIC MICROBIOME</p>
           <h1>Synthetic Microbial Community Design Portal</h1>
-          <span>Isolation-source driven strain selection and intelligent community assembly</span>
+          <span>Environment-based strain selection and intelligent community assembly</span>
         </div>
       </header>
 
@@ -740,7 +678,7 @@ onBeforeUnmount(() => {
           <small>ACTIVE INPUT MODE</small>
           <strong>{{ inputMode }}</strong>
         </div>
-        <p>Strains are first filtered by isolation source, then scored by pH and salinity (both required — salinity auto-fills from the selected crop).</p>
+        <p>Strains from the full database are filtered and scored by pH and salinity (both required — salinity auto-fills from the selected crop).</p>
       </div>
 
       <el-collapse v-model="activePanels" class="design-form">
@@ -766,40 +704,9 @@ onBeforeUnmount(() => {
           </div>
         </el-collapse-item>
 
-        <el-collapse-item name="isolation">
-          <template #title>
-            <span class="step-number">02</span>
-            <span class="step-title">Isolation Source <em class="optional-tag">OPTIONAL</em></span>
-            <span class="step-summary">{{ isolationLabel }}</span>
-          </template>
-          <div class="field-grid isolation-grid">
-            <label>
-              <span>Isolation level 1</span>
-              <el-select v-model="isolationLevel1" filterable clearable placeholder="e.g. Soil / Water / Plant" @change="syncIsolationOptions">
-                <el-option v-for="item in isolationLevel1Options" :key="item" :label="item" :value="item" />
-              </el-select>
-            </label>
-            <label>
-              <span>Isolation level 2</span>
-              <el-select v-model="isolationLevel2" filterable clearable placeholder="e.g. Rhizosphere soil" @change="syncIsolationOptions">
-                <el-option v-for="item in isolationLevel2Options" :key="item" :label="item" :value="item" />
-              </el-select>
-            </label>
-            <label class="wide-field">
-              <span>Isolation level 3</span>
-              <el-select v-model="isolationLevel3" filterable clearable placeholder="e.g. Wheat rhizosphere" @change="syncIsolationOptions">
-                <el-option v-for="item in isolationLevel3Options" :key="item" :label="item" :value="item" />
-              </el-select>
-            </label>
-            <p class="isolation-hint">
-              Optional — select any level in any order. Choosing one level immediately narrows the other levels to matching habitats (e.g. picking level 2 limits level 1 to its parents and level 3 to its children). Once two levels are chosen, the last level is auto-selected when only one match remains. Selected levels combine as filters on the candidate strains. Leave all empty to search the full strain library.
-            </p>
-          </div>
-        </el-collapse-item>
-
         <el-collapse-item name="soil">
           <template #title>
-            <span class="step-number">03</span>
+            <span class="step-number">02</span>
             <span class="step-title">Define Soil Environment</span>
             <span class="step-summary">{{ soilType || '—' }} · pH {{ regionPhRange }}</span>
           </template>
@@ -864,7 +771,7 @@ onBeforeUnmount(() => {
 
         <el-collapse-item name="crop">
           <template #title>
-            <span class="step-number">04</span>
+            <span class="step-number">03</span>
             <span class="step-title">Select Crop</span>
             <span class="step-summary">{{ crop || '—' }} · threshold {{ selectedCrop?.salinityThresholdRaw ?? '—' }} dS/m</span>
           </template>
@@ -902,7 +809,7 @@ onBeforeUnmount(() => {
           <div>
             <p>RECOMMENDATION COMPLETE</p>
             <h2>Recommended Synthetic Microbial Community</h2>
-            <small>{{ locationLabel }} · mode {{ result.mode }} · Isolation {{ result.isolationSourceLevel1 || '—' }}</small>
+            <small>{{ locationLabel }} · mode {{ result.mode }}</small>
           </div>
           <div class="result-score">
             <small>GA fitness</small>
@@ -912,7 +819,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="metrics">
-          <div><span>{{ result.isolationStrains }}</span><small>Strains in isolation source</small></div>
+          <div><span>{{ result.totalStrains }}</span><small>Total strains</small></div>
           <div><span>{{ result.filteredStrains }}</span><small>Survive environment filter</small></div>
           <div><span>{{ result.candidateSize }}</span><small>Candidate strains</small></div>
           <div><span>{{ result.combinationsEvaluated?.toLocaleString() }}</span><small>Communities evaluated (P × generations)</small></div>
@@ -1057,7 +964,6 @@ onBeforeUnmount(() => {
               — environmental compatibility (40), functional complementarity (40) and low redundancy (20).
               Mode: {{ result.mode }}.
               Region: {{ locationLabel }} · Soil: {{ soilType || '—' }} · Crop: {{ crop || '—' }}
-              · Isolation: {{ result.isolationSourceLevel1 ? result.isolationSourceLevel1 + ' › ' + result.isolationSourceLevel2 + ' › ' + result.isolationSourceLevel3 : '—' }}.
             </p>
           </div>
         </div>
@@ -1427,41 +1333,6 @@ onBeforeUnmount(() => {
   min-height: 40px;
   border-radius: 7px;
   box-shadow: 0 0 0 1px #cbd6d8 inset;
-}
-
-.isolation-grid {
-  grid-template-columns: 1fr 1fr;
-}
-
-.isolation-grid label.wide-field {
-  grid-column: 1 / -1;
-}
-
-.optional-tag {
-  display: inline-block;
-  margin-left: 9px;
-  padding: 2px 8px;
-  border: 1px solid #c9d8d5;
-  border-radius: 99px;
-  font-size: 8px;
-  font-weight: 800;
-  font-style: normal;
-  letter-spacing: 0.14em;
-  color: #5f7d77;
-  background: #eef6f3;
-  vertical-align: 2px;
-}
-
-.isolation-hint {
-  grid-column: 1 / -1;
-  margin: 2px 0 0;
-  padding: 9px 13px;
-  border: 1px dashed #cfe0dc;
-  border-radius: 7px;
-  font-size: 10px;
-  line-height: 1.5;
-  color: #6b7f7a;
-  background: #f4faf8;
 }
 
 .soil-grid {
@@ -2091,7 +1962,6 @@ onBeforeUnmount(() => {
 
   .field-grid,
   .soil-grid,
-  .isolation-grid,
   .crop-row {
     grid-template-columns: 1fr;
   }

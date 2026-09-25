@@ -15,7 +15,7 @@ const endpoints = [
   {
     method: 'GET',
     path: '/api/registry/taxonomy',
-    description: 'Get taxonomy and type-strain distributions.',
+    description: 'Get taxonomic distributions.',
     params: 'None'
   },
   {

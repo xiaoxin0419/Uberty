@@ -8,7 +8,6 @@
         <result column="scientific_name" property="scientificName"/>
         <result column="dsm-number" property="dsmNumber"/>
         <result column="strain_number" property="strainNumber"/>
-        <result column="type_strain" property="typeStrain"/>
         <result column="domain" property="domain"/>
         <result column="phylum" property="phylum"/>
         <result column="class" property="classField"/>
@@ -21,7 +20,6 @@
         <result column="ph_optimum_max" property="phOptimumMax"/>
         <result column="ph_growth_min" property="phGrowthMin"/>
         <result column="ph_growth_max" property="phGrowthMax"/>
-        <result column="ph_range_type" property="phRangeType"/>
         <result column="salt_optimum_min" property="saltOptimumMin"/>
         <result column="salt_optimum_max" property="saltOptimumMax"/>
         <result column="salt_growth_min" property="saltGrowthMin"/>
@@ -56,62 +54,16 @@
         FROM microbial_strains_pro
     </select>
 
-    <select id="findDistinctIsolationSourceLevels" resultType="string">
-        SELECT DISTINCT level
-        FROM (
-            <foreach collection="levels" item="lvl" separator=" UNION ALL ">
-                SELECT
-                    <choose>
-                        <when test="lvl == 1">isolation_source_level_1</when>
-                        <when test="lvl == 2">isolation_source_level_2</when>
-                        <when test="lvl == 3">isolation_source_level_3</when>
-                    </choose>
-                    AS level
-                FROM microbial_strains_pro
-                WHERE
-                    <choose>
-                        <when test="lvl == 1">
-                            isolation_source_level_1 IS NOT NULL AND isolation_source_level_1 != ''
-                            <if test="keyword != null and keyword != ''">
-                                AND isolation_source_level_1 LIKE concat('%', #{keyword}, '%')
-                            </if>
-                        </when>
-                        <when test="lvl == 2">
-                            isolation_source_level_1 IS NOT NULL AND isolation_source_level_1 != ''
-                            AND isolation_source_level_2 IS NOT NULL AND isolation_source_level_2 != ''
-                            <if test="level1 != null and level1 != ''">
-                                AND isolation_source_level_1 LIKE concat('%', #{level1}, '%')
-                            </if>
-                            <if test="keyword != null and keyword != ''">
-                                AND isolation_source_level_2 LIKE concat('%', #{keyword}, '%')
-                            </if>
-                        </when>
-                        <when test="lvl == 3">
-                            isolation_source_level_1 IS NOT NULL AND isolation_source_level_1 != ''
-                            AND isolation_source_level_2 IS NOT NULL AND isolation_source_level_2 != ''
-                            AND isolation_source_level_3 IS NOT NULL AND isolation_source_level_3 != ''
-                            <if test="level1 != null and level1 != ''">
-                                AND isolation_source_level_1 LIKE concat('%', #{level1}, '%')
-                            </if>
-                            <if test="level2 != null and level2 != ''">
-                                AND isolation_source_level_2 LIKE concat('%', #{level2}, '%')
-                            </if>
-                            <if test="keyword != null and keyword != ''">
-                                AND isolation_source_level_3 LIKE concat('%', #{keyword}, '%')
-                            </if>
-                        </when>
-                    </choose>
-            </foreach>
-        ) AS combined
-        WHERE level IS NOT NULL AND level != ''
-        ORDER BY level ASC
+    <select id="findIsolationSourceRows" resultMap="BaseResultMap">
+        SELECT id, isolation_source_level_1, isolation_source_level_2, isolation_source_level_3
+        FROM microbial_strains_pro
     </select>
 
     <insert id="batchInsert">
         INSERT INTO microbial_strains_pro (
-            number, scientific_name, `dsm-number`, strain_number, type_strain,
+            number, scientific_name, `dsm-number`, strain_number,
             domain, phylum, class, `order`, family, genus, species, full_scientific_name,
-            ph_optimum_min, ph_optimum_max, ph_growth_min, ph_growth_max, ph_range_type,
+            ph_optimum_min, ph_optimum_max, ph_growth_min, ph_growth_max,
             salt_optimum_min, salt_optimum_max, salt_growth_min, salt_growth_max,
             iaa_production, phosphate_solubilization, nitrogen_fixation,
             eps_production, acc_deaminase,
@@ -122,11 +74,11 @@
         <foreach collection="strains" item="strain" separator=",">
             (
                 #{strain.number}, #{strain.scientificName}, #{strain.dsmNumber},
-                #{strain.strainNumber}, #{strain.typeStrain}, #{strain.domain},
+                #{strain.strainNumber}, #{strain.domain},
                 #{strain.phylum}, #{strain.classField}, #{strain.order}, #{strain.family},
                 #{strain.genus}, #{strain.species}, #{strain.fullScientificName},
                 #{strain.phOptimumMin}, #{strain.phOptimumMax}, #{strain.phGrowthMin},
-                #{strain.phGrowthMax}, #{strain.phRangeType}, #{strain.saltOptimumMin},
+                #{strain.phGrowthMax}, #{strain.saltOptimumMin},
                 #{strain.saltOptimumMax}, #{strain.saltGrowthMin}, #{strain.saltGrowthMax},
                 #{strain.iaaProduction}, #{strain.phosphateSolubilization},
                 #{strain.nitrogenFixation}, #{strain.epsProduction}, #{strain.accDeaminase},

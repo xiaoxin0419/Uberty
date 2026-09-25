@@ -10,10 +10,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/strain")
@@ -28,43 +24,11 @@ public class StrainApiController {
         return Result.success(pageBean);
     }
 
-    /**
-     * Aggregation endpoint for the isolation-source cascade autocomplete.
-     *
-     * Example:
-     *   GET /api/strain/isolation-sources?levels=1,2,3&level1=Environmental&level2=Soil&keyword=s%
-     */
     @GetMapping("/isolation-sources")
-    public Result isolationSources(@RequestParam(value = "levels", required = false) String levels,
-                                  @RequestParam(value = "level1", required = false) String level1,
-                                  @RequestParam(value = "level2", required = false) String level2,
-                                  @RequestParam(value = "keyword", required = false) String keyword) {
-        List<Integer> parsedLevels = parseLevels(levels);
-        List<String> suggestions = strainService.suggestIsolationSources(
-                parsedLevels,
-                level1,
-                level2,
-                keyword
-        );
-        return Result.success(suggestions);
-    }
-
-    private List<Integer> parseLevels(String raw) {
-        if (raw == null || raw.trim().isEmpty()) {
-            // Default: return all three levels if the caller did not specify.
-            return Arrays.asList(1, 2, 3);
-        }
-        List<Integer> result = new ArrayList<>();
-        for (String part : raw.split(",")) {
-            try {
-                int v = Integer.parseInt(part.trim());
-                if (v >= 1 && v <= 3) result.add(v);
-            } catch (NumberFormatException ignored) {
-                // skip non-numeric tokens
-            }
-        }
-        if (result.isEmpty()) return Arrays.asList(1, 2, 3);
-        return result.stream().distinct().collect(Collectors.toList());
+    public Result isolationSources(@RequestParam(required = false) String level1,
+                                   @RequestParam(required = false) String level2,
+                                   @RequestParam(required = false) String level3) {
+        return Result.success(strainService.isolationSourceOptions(level1, level2, level3));
     }
 
     private void trim(StrainQueryParam param) {

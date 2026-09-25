@@ -23,5 +23,4 @@ public class TaxonomyData {
     private List<TaxonomyItem> family;
     private List<TaxonomyItem> genus;
     private List<TaxonomyItem> species;
-    private List<TaxonomyItem> typeStrains;
 }

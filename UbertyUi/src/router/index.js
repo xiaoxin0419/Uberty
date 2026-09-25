@@ -4,7 +4,7 @@ import Strains from '@/views/strains/index.vue';
 import Team from '@/views/team/index.vue';
 import Contact from '@/views/contact/index.vue';
 import Statistics from '@/views/statistics/index.vue';
-import Registry from '@/views/registry/index.vue';
+import Introduction from '@/views/introduction/index.vue';
 import RestApi from '@/views/restapi/index.vue';
 import Syncom from '@/views/syncom/index.vue';
 import Layout from '@/views/layout/index.vue';
@@ -20,7 +20,8 @@ const routes = [
       { path: '/strains/isolation-source-search', redirect: '/strains' },
       { path: '/syncom', component: Syncom },
       { path: '/restapi', component: RestApi },
-      { path: '/registry', component: Registry },
+      { path: '/introduction', component: Introduction },
+      { path: '/registry', redirect: '/statistics' },
       { path: '/statistics', component: Statistics },
       { path: '/team', component: Team },
       { path: '/contact', component: Contact }

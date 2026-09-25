@@ -5,14 +5,6 @@
         SELECT COUNT(*) FROM microbial_strains_pro
     </select>
     
-    <select id="countTypeStrains" resultType="int">
-        SELECT COUNT(*) FROM microbial_strains_pro WHERE type_strain = 1
-    </select>
-    
-    <select id="countAlkaliphileStrains" resultType="int">
-        SELECT COUNT(*) FROM microbial_strains_pro WHERE ph_range_type = 'alkaliphile'
-    </select>
-    
     <select id="countDomains" resultType="int">
         SELECT COUNT(DISTINCT domain) FROM microbial_strains_pro WHERE domain IS NOT NULL AND domain != ''
     </select>

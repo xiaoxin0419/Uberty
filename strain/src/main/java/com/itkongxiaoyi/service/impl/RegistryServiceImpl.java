@@ -1,14 +1,10 @@
 package com.itkongxiaoyi.service.impl;
 
 import com.itkongxiaoyi.entity.TaxonomyData;
-import com.itkongxiaoyi.entity.TaxonomyItem;
 import com.itkongxiaoyi.mapper.RegistryMapper;
 import com.itkongxiaoyi.service.IRegistryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 public class RegistryServiceImpl implements IRegistryService {
@@ -32,10 +28,6 @@ public class RegistryServiceImpl implements IRegistryService {
         data.setGenus(registryMapper.countByGenus());
         data.setSpecies(registryMapper.countBySpecies());
 
-        List<TaxonomyItem> typeStrains = new ArrayList<>();
-        typeStrains.add(new TaxonomyItem("Type Strain", registryMapper.countTypeStrainsYes()));
-        typeStrains.add(new TaxonomyItem("Non-type Strain", registryMapper.countTypeStrainsNo()));
-        data.setTypeStrains(typeStrains);
         return data;
     }
 }

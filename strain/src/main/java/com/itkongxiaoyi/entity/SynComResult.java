@@ -13,15 +13,8 @@ import java.util.Map;
 @Data
 public class SynComResult {
 
-    /** 判定出的输入模式：ISOLATION_ONLY（仅 pH 参与环境评分）/ SOIL_CROP（pH+盐度参与环境评分） */
+    /** Input mode: SOIL_CROP (pH and salinity scoring). */
     private String mode;
-
-    // ---- 隔离源（菌群来源维度） ----
-    private String isolationSourceLevel1;
-    private String isolationSourceLevel2;
-    private String isolationSourceLevel3;
-    /** 隔离源过滤命中的菌株数（未做环境筛选之前） */
-    private int isolationStrains;
 
     // ---- 环境参数（用户输入优先；不输入时仅用 pH/盐度评分兜底） ----
     private BigDecimal effectivePh;
@@ -59,7 +52,7 @@ public class SynComResult {
     /** 每代平均适应度（进化曲线） */
     private List<Double> avgFitnessHistory;
 
-    // ---- 菌株综合排名（隔离源+环境筛选后，按最终综合得分降序） ----
+    // Ranked strains after environment filtering.
     private List<RankedStrain> ranking;
 
     // ---- 最终推荐 SynCom ----

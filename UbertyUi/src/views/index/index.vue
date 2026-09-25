@@ -142,12 +142,12 @@ const openModule = (path) => {
           class="quick-link"
           tabindex="0"
           role="link"
-          aria-label="Open Taxonomy Dashboard"
-          @click="openModule('/registry')"
-          @keyup.enter="openModule('/registry')"
+          aria-label="Open introduction"
+          @click="openModule('/introduction')"
+          @keyup.enter="openModule('/introduction')"
         >
-          <el-icon><DataAnalysis /></el-icon>
-          <span>Taxonomy Dashboard</span>
+          <el-icon><Notebook /></el-icon>
+          <span>introduction</span>
         </div>
         <div
           class="quick-link"
@@ -157,7 +157,7 @@ const openModule = (path) => {
           @click="openModule('/statistics')"
           @keyup.enter="openModule('/statistics')"
         >
-          <el-icon><Notebook /></el-icon>
+          <el-icon><DataAnalysis /></el-icon>
           <span>Statistics</span>
         </div>
         <div

@@ -15,7 +15,6 @@ public class MicrobialStrainPro {
     private String scientificName;
     private Integer dsmNumber;
     private String strainNumber;
-    private Integer typeStrain;
     private String domain;
     private String phylum;
     private String classField;
@@ -28,7 +27,6 @@ public class MicrobialStrainPro {
     private BigDecimal phOptimumMax;
     private BigDecimal phGrowthMin;
     private BigDecimal phGrowthMax;
-    private String phRangeType;
     private BigDecimal saltOptimumMin;
     private BigDecimal saltOptimumMax;
     private BigDecimal saltGrowthMin;

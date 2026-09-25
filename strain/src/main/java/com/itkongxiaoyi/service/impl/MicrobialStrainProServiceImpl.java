@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
 @Service
 public class MicrobialStrainProServiceImpl implements MicrobialStrainProService {
     /**
-     * Import/export workbook layout. The internal number, database id, DSM number
-     * and type-strain flag are intentionally not workbook columns.
+     * Import/export workbook layout. The internal number, database id and DSM number
+     * are intentionally not workbook columns.
      */
     private static final int COLUMN_COUNT = 28;
     private static final int BATCH_SIZE = 500;

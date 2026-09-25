@@ -9,18 +9,6 @@ export const searchStrainsApi = (keyword, pageSize = 8) => {
   return queryPageApi({ keyword, page: 1, pageSize })
 }
 
-/**
- * Fetch deduped isolation-source candidates for the cascade autocomplete.
- * @param {Object} params
- * @param {number[]|string} params.levels - which levels to query, e.g. [1] or '2'
- * @param {string} [params.level1] - parent value to constrain level 2/3 suggestions
- * @param {string} [params.level2] - parent value to constrain level 3 suggestions
- * @param {string} [params.keyword] - fuzzy match against the returned values
- */
-export const isolationSourceSuggestionsApi = (params) => {
-  const payload = { ...params }
-  if (Array.isArray(payload.levels)) {
-    payload.levels = payload.levels.join(',')
-  }
-  return request.get('/api/strain/isolation-sources', { params: payload })
-}
+/** Bidirectional source options and unique-strain completion. */
+export const isolationSourceOptionsApi = (params = {}) =>
+  request.get('/api/strain/isolation-sources', { params })

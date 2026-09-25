@@ -17,8 +17,7 @@ const data = ref({
   order: [],
   family: [],
   genus: [],
-  species: [],
-  typeStrains: []
+  species: []
 })
 
 const levels = computed(() => [
@@ -27,8 +26,7 @@ const levels = computed(() => [
   { key: 'order', label: 'Order', count: data.value.orderCount },
   { key: 'family', label: 'Family', count: data.value.familyCount },
   { key: 'genus', label: 'Genus', count: data.value.genusCount },
-  { key: 'species', label: 'Species', count: data.value.speciesCount },
-  { key: 'typeStrains', label: 'Type strains', count: data.value.totalStrains }
+  { key: 'species', label: 'Species', count: data.value.speciesCount }
 ])
 
 const currentItems = computed(() => data.value[activeLevel.value] || [])
@@ -50,11 +48,11 @@ onMounted(loadData)
 </script>
 
 <template>
-  <div class="registry-page" v-loading="loading">
+  <section class="taxonomy-dashboard" v-loading="loading">
     <div class="page-heading">
       <div>
-        <h1>Taxonomy Dashboard</h1>
-        <p>All statistics are calculated from microbial_strains_pro.</p>
+        <h2>Taxonomy Dashboard</h2>
+        <p>Explore strain distributions across taxonomic levels.</p>
       </div>
       <div class="total-card">
         <span>Total strains</span>
@@ -93,14 +91,12 @@ onMounted(loadData)
         </div>
       </div>
     </el-card>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.registry-page {
-  padding: 24px;
-  min-height: 600px;
-  background: #f5f7fa;
+.taxonomy-dashboard {
+  margin-top: 32px;
 }
 
 .page-heading {
@@ -111,7 +107,7 @@ onMounted(loadData)
   margin-bottom: 24px;
 }
 
-h1 {
+h2 {
   margin: 0 0 8px;
   color: #1f2937;
 }

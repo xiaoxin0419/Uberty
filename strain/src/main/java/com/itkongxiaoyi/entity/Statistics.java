@@ -5,8 +5,6 @@ import lombok.Data;
 @Data
 public class Statistics {
     private int strains;
-    private int typeStrains;
-    private int alkaliphileStrains;
     
     // 分类统计
     private int domainCount;

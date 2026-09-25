@@ -25,7 +25,6 @@ import java.util.Map;
  *   GET  /api/syncom/meta               返回省份列表 + 作物列表
  *   GET  /api/syncom/cities?province=   根据省份模糊查询城市
  *   GET  /api/syncom/soil-types         根据省份+城市查询土壤类型与默认 pH
- *   GET  /api/syncom/isolation-sources  隔离源联动字典（任选一级即过滤其余级别，三级顺序无关）
  *   POST /api/syncom/recommend          执行推荐
  */
 @RestController
@@ -56,28 +55,17 @@ public class SynComController {
         return Result.success(soilTypes);
     }
 
-    @GetMapping("/isolation-sources")
-    public Result isolationSources(@RequestParam(required = false) String level1,
-                                   @RequestParam(required = false) String level2,
-                                   @RequestParam(required = false) String level3) {
-        Map<String, Object> data = synComService.isolationSources(level1, level2, level3);
-        return Result.success(data);
-    }
-
     @PostMapping("/recommend")
     public Result recommend(@RequestBody SynComRequest request) {
         if (request == null) {
             return Result.error("request body is required");
         }
-        boolean hasIsolation = !isBlank(request.getIsolationSourceLevel1())
-                || !isBlank(request.getIsolationSourceLevel2())
-                || !isBlank(request.getIsolationSourceLevel3());
         boolean hasRegion = !isBlank(request.getProvince()) && !isBlank(request.getCity());
         boolean hasPh = request.getPh() != null;
         boolean hasSalinity = request.getSalinity() != null;
         boolean hasCrop = !isBlank(request.getCrop());
-        if (!hasIsolation && !hasRegion && !hasPh && !hasSalinity && !hasCrop) {
-            return Result.error("Please provide at least one input: soil pH, salinity, crop, isolation source, or region");
+        if (!hasRegion && !hasPh && !hasSalinity && !hasCrop) {
+            return Result.error("Please provide at least one input: soil pH, salinity, crop, or region");
         }
         try {
             SynComResult result = synComService.recommend(request);

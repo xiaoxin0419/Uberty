@@ -12,6 +12,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.LinkedHashMap;
+import java.util.Arrays;
+import java.util.Objects;
 
 @Service
 public class StrainServiceImpl implements StrainService {
@@ -33,19 +39,40 @@ public class StrainServiceImpl implements StrainService {
     }
 
     @Override
-    public List<String> suggestIsolationSources(List<Integer> levels,
-                                                String level1,
-                                                String level2,
-                                                String keyword) {
-        if (levels == null || levels.isEmpty()) {
-            return java.util.Collections.emptyList();
+    public Map<String, Object> isolationSourceOptions(String level1, String level2, String level3) {
+        String[] selected = {trimToNull(level1), trimToNull(level2), trimToNull(level3)};
+        List<Set<String>> options = List.of(
+                new TreeSet<>(), new TreeSet<>(), new TreeSet<>());
+        int matchedCount = 0;
+        String[] unique = null;
+        for (MicrobialStrainPro strain : microbialStrainProMapper.findIsolationSourceRows()) {
+            String[] values = {strain.getIsolationSourceLevel1(), strain.getIsolationSourceLevel2(),
+                    strain.getIsolationSourceLevel3()};
+            boolean[] matches = new boolean[3];
+            for (int i = 0; i < 3; i++) {
+                matches[i] = selected[i] == null || selected[i].equals(values[i]);
+            }
+            for (int i = 0; i < 3; i++) {
+                // A level is constrained by both other levels, never by itself.
+                if (matches[(i + 1) % 3] && matches[(i + 2) % 3]
+                        && values[i] != null && !values[i].isBlank()) {
+                    options.get(i).add(values[i]);
+                }
+            }
+            if (matches[0] && matches[1] && matches[2]) {
+                matchedCount++;
+                unique = values;
+            }
         }
-        return microbialStrainProMapper.findDistinctIsolationSourceLevels(
-                levels,
-                trimToNull(level1),
-                trimToNull(level2),
-                trimToNull(keyword)
-        );
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (int i = 0; i < 3; i++) result.put("level" + (i + 1), options.get(i));
+        result.put("matchedCount", matchedCount);
+        if (matchedCount == 1 && Arrays.stream(selected).anyMatch(Objects::nonNull)) {
+            Map<String, String> remaining = new LinkedHashMap<>();
+            for (int i = 0; i < 3; i++) remaining.put("level" + (i + 1), unique[i]);
+            result.put("uniqueSource", remaining);
+        }
+        return result;
     }
 
     private String trimToNull(String value) {

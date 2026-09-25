@@ -16,8 +16,6 @@ public class StatisticsServiceImpl implements StatisticsService {
     public Statistics getStatistics() {
         Statistics stats = new Statistics();
         stats.setStrains(statisticsMapper.countStrains());
-        stats.setTypeStrains(statisticsMapper.countTypeStrains());
-        stats.setAlkaliphileStrains(statisticsMapper.countAlkaliphileStrains());
         
         // 分类统计
         stats.setDomainCount(statisticsMapper.countDomains());

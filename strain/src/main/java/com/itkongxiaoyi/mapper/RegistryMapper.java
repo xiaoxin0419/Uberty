@@ -46,10 +46,4 @@ public interface RegistryMapper {
 
     @Select("SELECT COUNT(DISTINCT species) FROM microbial_strains_pro WHERE species IS NOT NULL AND species != ''")
     int countSpeciesDistinct();
-
-    @Select("SELECT COUNT(*) FROM microbial_strains_pro WHERE type_strain = 1")
-    int countTypeStrainsYes();
-
-    @Select("SELECT COUNT(*) FROM microbial_strains_pro WHERE type_strain = 0 OR type_strain IS NULL")
-    int countTypeStrainsNo();
 }

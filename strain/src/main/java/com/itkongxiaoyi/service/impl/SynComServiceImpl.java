@@ -30,12 +30,11 @@ import java.util.function.Function;
 /**
  * SynCom 推荐算法实现 —— 遗传算法（GA）版。
  *
- * 数据来源：microbial_strains_pro 表（包含 isolation_source_level_1/2/3、pH/盐度区间、PGPR 五项）。
+ * Data source: microbial_strains_pro (pH/salinity ranges and PGPR values).
  *
  * 流程：
  * 1. 模式判定：用户输入盐度 → SOIL_CROP（pH + 盐度参与硬筛选与环境评分，环境权重 40%）
- *             未输入盐度 → ISOLATION_ONLY（仅 pH 参与环境评分，环境权重 30%）
- * 2. 隔离源过滤：按用户选中的隔离源级别（level1/level2/level3 可任选其一或任意组合）过滤菌株进入候选。
+ * 2. Load all strains for environment filtering.
  * 3. 环境硬性筛选：有效 pH / 盐度不在菌株生长区间内 → 淘汰。
  * 4. 单株综合评分（环境 + PGPR 五项）取 Top20 作为候选池。
  * 5. 遗传算法寻优（P=80，pC=0.8，pM=0.1，σ=16，最多 100 代）：
@@ -113,15 +112,6 @@ public class SynComServiceImpl implements SynComService {
         return synComMetaMapper.findCrops();
     }
 
-    @Override
-    public Map<String, Object> isolationSources(String level1, String level2, String level3) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("level1", strainMapper.findDistinctLevel1(blankToNull(level2), blankToNull(level3)));
-        data.put("level2", strainMapper.findDistinctLevel2(blankToNull(level1), blankToNull(level3)));
-        data.put("level3", strainMapper.findDistinctLevel3(blankToNull(level1), blankToNull(level2)));
-        return data;
-    }
-
     private static String blankToNull(String s) {
         return (s == null || s.trim().isEmpty()) ? null : s.trim();
     }
@@ -176,38 +166,25 @@ public class SynComServiceImpl implements SynComService {
         boolean useSalinityScoring = true;
 
         SynComResult result = new SynComResult();
-        result.setMode(useSalinityScoring ? "SOIL_CROP" : "ISOLATION_ONLY");
-        result.setIsolationSourceLevel1(request.getIsolationSourceLevel1());
-        result.setIsolationSourceLevel2(request.getIsolationSourceLevel2());
-        result.setIsolationSourceLevel3(request.getIsolationSourceLevel3());
+        result.setMode("SOIL_CROP");
         result.setEffectivePh(ph);
         result.setEffectiveSalinity(salinity);
         result.setUserPh(userPh);
         result.setUserSalinity(userSalinity);
 
-        // ---- 隔离源精确定位（可选，三级可独立任选其一）→ 加载菌株 ----
-        boolean useIsolation = blankToNull(request.getIsolationSourceLevel1()) != null
-                || blankToNull(request.getIsolationSourceLevel2()) != null
-                || blankToNull(request.getIsolationSourceLevel3()) != null;
-        StrainQueryParam q = new StrainQueryParam();
-        q.setIsolationSourceLevel1(request.getIsolationSourceLevel1());
-        q.setIsolationSourceLevel2(request.getIsolationSourceLevel2());
-        q.setIsolationSourceLevel3(request.getIsolationSourceLevel3());
-        List<MicrobialStrainPro> isolation = useIsolation
-                ? strainMapper.list(q)
-                : strainMapper.list(new StrainQueryParam());
-        result.setIsolationStrains(isolation == null ? 0 : isolation.size());
+        // Apply environment filtering to the full strain database.
+        List<MicrobialStrainPro> strains = strainMapper.list(new StrainQueryParam());
+        if (strains == null) strains = Collections.emptyList();
 
-        // ---- 环境硬性筛选（无 pH/盐度输入时只隔离源筛选即可） ----
         List<MicrobialStrainPro> pool = new ArrayList<>();
-        for (MicrobialStrainPro s : isolation) {
+        for (MicrobialStrainPro s : strains) {
             if (ph != null && !inRange(ph, s.getPhGrowthMin(), s.getPhGrowthMax())) continue;
             if (useSalinityScoring && !inRange(salinity, s.getSaltGrowthMin(), s.getSaltGrowthMax())) continue;
             if (s.getPhOptimumMin() == null || s.getPhOptimumMax() == null) continue;
             if (useSalinityScoring && (s.getSaltOptimumMin() == null || s.getSaltOptimumMax() == null)) continue;
             pool.add(s);
         }
-        result.setTotalStrains(isolation == null ? 0 : isolation.size());
+        result.setTotalStrains(strains.size());
         result.setFilteredStrains(pool.size());
 
         if (pool.isEmpty()) {
