@@ -3,7 +3,7 @@
 <mapper namespace="com.itkongxiaoyi.mapper.StrainMapper">
     <select id="list" resultMap="com.itkongxiaoyi.mapper.MicrobialStrainProMapper.BaseResultMap">
         SELECT
-            id, number, scientific_name, `dsm-number`, strain_number,
+            id, ismodel, number, scientific_name, `dsm-number`, strain_number,
             domain, phylum, class, `order`, family, genus, species, full_scientific_name,
             ph_optimum_min, ph_optimum_max, ph_growth_min, ph_growth_max,
             salt_optimum_min, salt_optimum_max, salt_growth_min, salt_growth_max,
@@ -14,6 +14,9 @@
             `Genome sequences Assembly level`
         FROM microbial_strains_pro
         <where>
+            <if test="ismodel != null">
+                AND ismodel = #{ismodel}
+            </if>
             <if test="queryGroups != null and queryGroups.size() > 0">
                 AND
                 <foreach collection="queryGroups" item="group" open="(" close=")" separator=" OR ">

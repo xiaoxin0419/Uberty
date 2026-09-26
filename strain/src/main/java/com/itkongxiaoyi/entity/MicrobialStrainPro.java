@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 public class MicrobialStrainPro {
     private Integer id;
+    private Integer ismodel;
     private String number;
     private String scientificName;
     private Integer dsmNumber;

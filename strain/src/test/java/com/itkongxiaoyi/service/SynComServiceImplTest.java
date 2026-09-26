@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,11 +51,76 @@ class SynComServiceImplTest {
         assertNull(query.getValue().getIsolationSourceLevel1());
         assertNull(query.getValue().getIsolationSourceLevel2());
         assertNull(query.getValue().getIsolationSourceLevel3());
+        assertEquals(1, query.getValue().getIsmodel());
+    }
+
+    @Test
+    void excludesUnmodeledAndInvalidStrainsAndDoesNotUsePgprForRanking() {
+        MicrobialStrainPro best = strain(1, "Soil");
+        MicrobialStrainPro weaker = strain(2, "Soil");
+        weaker.setPhOptimumMin(new BigDecimal("5"));
+        weaker.setPhOptimumMax(new BigDecimal("5"));
+        weaker.setIaaProduction(new BigDecimal("999"));
+        MicrobialStrainPro unmodeled = strain(3, "Soil");
+        unmodeled.setIsmodel(0);
+        MicrobialStrainPro missingFlag = strain(4, "Soil");
+        missingFlag.setIsmodel(null);
+        MicrobialStrainPro invalid = strain(5, "Soil");
+        invalid.setSaltGrowthMax(BigDecimal.ZERO);
+        when(strainMapper.list(any())).thenReturn(List.of(weaker, unmodeled, missingFlag, invalid, best));
+        SynComResult result = service.recommend(request());
+        assertEquals(List.of(1, 2), result.getRanking().stream().map(SynComResult.RankedStrain::getId).toList());
+        assertEquals(1, result.getRanking().get(0).getCloseness());
+        assertEquals(0, result.getRanking().get(1).getCloseness());
+        assertEquals(2, result.getCandidateSize());
+        assertNull(result.getSyncom());
+    }
+
+    @Test
+    void limitsGeneticAlgorithmToTopTwentyAndBreaksTiesById() {
+        List<MicrobialStrainPro> strains = new ArrayList<>();
+        for (int id = 25; id >= 1; id--) strains.add(strain(id, "Soil"));
+        when(strainMapper.list(any())).thenReturn(strains);
+        SynComResult result = service.recommend(request());
+        assertEquals(25, result.getRanking().size());
+        assertEquals(20, result.getCandidateSize());
+        assertEquals(1, result.getRanking().get(0).getId());
+        assertEquals(5, result.getSyncom().getMembers().size());
+        assertTrue(result.getSyncom().getMembers().stream().allMatch(s -> s.getId() <= 20));
+    }
+
+    @Test
+    void requiresBothTargetsAndNeverUsesCropConductivityAsConcentration() {
+        SynComRequest noPh = request();
+        noPh.setPh(null);
+        assertThrows(IllegalArgumentException.class, () -> service.recommend(noPh));
+        SynComRequest noSalt = request();
+        noSalt.setSalinity(null);
+        noSalt.setCrop("Wheat");
+        assertThrows(IllegalArgumentException.class, () -> service.recommend(noSalt));
+        verifyNoInteractions(strainMapper);
+    }
+
+    @Test
+    void returnsEmptyRankingWhenNoEligibleStrainsExist() {
+        when(strainMapper.list(any())).thenReturn(List.of());
+        SynComResult result = service.recommend(request());
+        assertTrue(result.getRanking().isEmpty());
+        assertEquals(0, result.getCandidateSize());
+        assertTrue(result.getEnvironmentWeights().isEmpty());
+    }
+
+    private SynComRequest request() {
+        SynComRequest request = new SynComRequest();
+        request.setPh(new BigDecimal("7"));
+        request.setSalinity(new BigDecimal("2"));
+        return request;
     }
 
     private MicrobialStrainPro strain(int id, String source) {
         MicrobialStrainPro strain = new MicrobialStrainPro();
         strain.setId(id);
+        strain.setIsmodel(1);
         strain.setIsolationSourceLevel1(source);
         strain.setPhGrowthMin(new BigDecimal("5"));
         strain.setPhGrowthMax(new BigDecimal("9"));

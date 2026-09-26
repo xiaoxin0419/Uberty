@@ -8,6 +8,7 @@
         <result column="scientific_name" property="scientificName"/>
         <result column="dsm-number" property="dsmNumber"/>
         <result column="strain_number" property="strainNumber"/>
+        <result column="ismodel" property="ismodel"/>
         <result column="domain" property="domain"/>
         <result column="phylum" property="phylum"/>
         <result column="class" property="classField"/>

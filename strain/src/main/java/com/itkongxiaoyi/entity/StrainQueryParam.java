@@ -4,6 +4,7 @@ import lombok.Data;
 
 @Data
 public class StrainQueryParam {
+    private Integer ismodel;
     /** OR groups containing AND conditions. */
     private java.util.List<java.util.List<StrainSearchCondition>> queryGroups;
     private Integer page = 1;

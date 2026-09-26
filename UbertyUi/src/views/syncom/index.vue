@@ -303,23 +303,11 @@ const onSoilTypeChange = () => {
   }
 }
 
-/** 选择作物 → 自动用作物耐盐阈值填充盐度，直接进入 SOIL_CROP 模式 */
+// Crop thresholds are conductivity references, not soil concentrations.
 const onCropChange = () => {
-  const c = selectedCrop.value
-  if (!c) {
-    salinity.value = null
-    return
+  if (selectedCrop.value) {
+    ElMessage.info('Crop threshold is in dS/m for reference. Enter soil salinity separately in % (w/v).')
   }
-  const min = c.salinityThresholdMin
-  const max = c.salinityThresholdMax
-  if (min == null || max == null) {
-    salinity.value = null
-    ElMessage.warning('This crop has no salinity threshold data — please set soil salinity manually (required)')
-    return
-  }
-  const mid = (Number(min) + Number(max)) / 2
-  salinity.value = Math.round(mid * 10) / 10
-  ElMessage.info(`Auto-applied crop salinity threshold: ${salinity.value} dS/m → SOIL_CROP mode`)
 }
 
 const loadMeta = async () => {
@@ -520,13 +508,13 @@ const renderCharts = () => {
 }
 
 const generateSyncom = async () => {
-  // 盐度必填（选作物后由耐盐阈值自动填充）；未选作物时 pH 必填
+  // Both targets are required; salinity uses % (w/v).
   if (salinity.value === null || salinity.value === undefined || Number.isNaN(Number(salinity.value))) {
-    ElMessage.warning('Soil salinity is required — it drives the SOIL_CROP mode')
+    ElMessage.warning('Soil salinity in % (w/v) is required')
     return
   }
-  if (!crop.value && (ph.value === null || ph.value === undefined || Number.isNaN(Number(ph.value)))) {
-    ElMessage.warning('Soil pH is required when no crop is selected')
+  if (ph.value === null || ph.value === undefined || Number.isNaN(Number(ph.value))) {
+    ElMessage.warning('Soil pH is required for Gaussian EWM-TOPSIS ranking')
     return
   }
   generating.value = true
@@ -678,7 +666,7 @@ onBeforeUnmount(() => {
           <small>ACTIVE INPUT MODE</small>
           <strong>{{ inputMode }}</strong>
         </div>
-        <p>Strains from the full database are filtered and scored by pH and salinity (both required — salinity auto-fills from the selected crop).</p>
+        <p>Modeled strains are filtered and ranked by Gaussian EWM-TOPSIS using pH and salinity (both required; salinity in % w/v).</p>
       </div>
 
       <el-collapse v-model="activePanels" class="design-form">
@@ -726,8 +714,8 @@ onBeforeUnmount(() => {
             <div class="parameter-card">
               <div class="parameter-head">
                 <div>
-                  <strong>Soil pH <span v-if="!crop" class="required-mark">*</span></strong>
-                  <small>{{ crop ? 'Optional — crop salinity threshold applied automatically' : 'Required — defaulted from region soil profile if available' }}</small>
+                  <strong>Soil pH <span class="required-mark">*</span></strong>
+                  <small>Required; defaulted from region soil profile if available</small>
                 </div>
               </div>
               <div class="parameter-control">
@@ -748,17 +736,17 @@ onBeforeUnmount(() => {
             <div class="parameter-card">
               <div class="parameter-head">
                 <div>
-                  <strong>Soil salinity <span class="required-mark">*</span></strong>
-                  <small>Required — auto-filled from crop salinity threshold, drives SOIL_CROP mode</small>
+                  <strong>Soil salinity (% w/v) <span class="required-mark">*</span></strong>
+                  <small>Required; 1% (w/v) = 10 g/L. Crop dS/m is reference only.</small>
                 </div>
               </div>
               <div class="parameter-control">
                 <el-input-number
                   v-model="salinity"
                   :min="0"
-                  :max="12"
+                  :max="100"
                   :step="0.1"
-                  :precision="1"
+                  :precision="2"
                   placeholder="No salinity"
                   controls-position="right"
                   style="width: 170px"
@@ -801,7 +789,7 @@ onBeforeUnmount(() => {
           <el-icon :class="{ spinning: generating }"><Setting /></el-icon>
           <span>{{ generating ? 'RUNNING GENETIC ALGORITHM...' : 'GENERATE SYNCOM' }}</span>
         </button>
-        <p>Top 20 candidate strains · Genetic algorithm (P=80 · pC=0.8 · pM=0.1) · Five-member community</p>
+        <p>Top 20 by TOPSIS closeness · Genetic algorithm (P=80 · pC=0.8 · pM=0.1) · Five-member community</p>
       </div>
 
       <section v-if="hasGenerated" class="results-section">
@@ -819,7 +807,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="metrics">
-          <div><span>{{ result.totalStrains }}</span><small>Total strains</small></div>
+          <div><span>{{ result.totalStrains }}</span><small>Modeled strains</small></div>
           <div><span>{{ result.filteredStrains }}</span><small>Survive environment filter</small></div>
           <div><span>{{ result.candidateSize }}</span><small>Candidate strains</small></div>
           <div><span>{{ result.combinationsEvaluated?.toLocaleString() }}</span><small>Communities evaluated (P × generations)</small></div>
@@ -864,7 +852,7 @@ onBeforeUnmount(() => {
             <span class="pgpr-summary">{{ pgprSummary(item.pgprDetail) }}</span>
           </div>
           <div v-if="syncomMembers.length === 0" class="empty-result">
-            No strains survived the environment filter for this input.
+            {{ result.candidateSize ? 'At least five eligible modeled strains are required to form a community.' : 'No modeled strains with valid growth data survived the environment filter.' }}
           </div>
         </div>
 
@@ -872,8 +860,9 @@ onBeforeUnmount(() => {
           <div class="ranking-title">
             <strong>Strain ranking</strong>
             <small>
-              Environment-filtered strains ranked by env × {{ result.mode === 'SOIL_CROP' ? '40%' : '30%' }}
-              + PGPR × {{ result.mode === 'SOIL_CROP' ? '60%' : '70%' }}
+              Gaussian EWM-TOPSIS: ranked by Ci (0-1); PGPR does not affect Top 20.
+              Weights: pH {{ ((result.environmentWeights?.ph ?? 0) * 100).toFixed(2) }}%,
+              salinity {{ ((result.environmentWeights?.salinity ?? 0) * 100).toFixed(2) }}%
             </small>
           </div>
           <el-table
@@ -886,14 +875,17 @@ onBeforeUnmount(() => {
             <el-table-column type="index" label="#" width="52" />
             <el-table-column prop="number" label="Strain ID" width="130" />
             <el-table-column prop="scientificName" label="Scientific name" min-width="220" />
-            <el-table-column label="Env" width="70" align="center">
-              <template #default="{ row }">{{ row.envScore }}</template>
+            <el-table-column label="pH membership" width="130" align="center">
+              <template #default="{ row }">{{ Number(row.phMembership).toFixed(4) }}</template>
+            </el-table-column>
+            <el-table-column label="Salinity membership" width="155" align="center">
+              <template #default="{ row }">{{ Number(row.salinityMembership).toFixed(4) }}</template>
+            </el-table-column>
+            <el-table-column prop="closeness" label="Ci" width="100" align="center" sortable>
+              <template #default="{ row }">{{ Number(row.closeness).toFixed(4) }}</template>
             </el-table-column>
             <el-table-column label="PGPR" width="70" align="center">
               <template #default="{ row }">{{ row.pgprScore }}</template>
-            </el-table-column>
-            <el-table-column label="Total" width="80" align="center" sortable>
-              <template #default="{ row }">{{ row.totalScore }}</template>
             </el-table-column>
           </el-table>
         </div>
@@ -921,7 +913,7 @@ onBeforeUnmount(() => {
                 <h3>Microbial Interaction Network</h3>
                 <p>
                   Pairwise relationships at pH {{ result.effectivePh ?? '—' }}
-                  and salt {{ result.effectiveSalinity ?? '—' }}
+                  and salt {{ result.effectiveSalinity ?? '—' }} % (w/v)
                   (mode: {{ result.mode }})
                 </p>
               </div>

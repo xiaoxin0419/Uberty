@@ -7,7 +7,7 @@ import com.itkongxiaoyi.entity.SynComResult;
 
 import java.util.List;
 
-/** SynCom recommendation from all strains using environment and PGPR scores. */
+/** Gaussian EWM-TOPSIS ranking of modeled strains followed by GA community selection. */
 public interface SynComService {
 
     /**

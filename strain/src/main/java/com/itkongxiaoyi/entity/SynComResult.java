@@ -16,7 +16,7 @@ public class SynComResult {
     /** Input mode: SOIL_CROP (pH and salinity scoring). */
     private String mode;
 
-    // ---- 环境参数（用户输入优先；不输入时仅用 pH/盐度评分兜底） ----
+    // Target pH (explicit or regional) and required salinity (% w/v).
     private BigDecimal effectivePh;
     private BigDecimal effectiveSalinity;
     /** 用户是否输入了 pH / 盐度 */
@@ -24,9 +24,12 @@ public class SynComResult {
     private boolean userSalinity;
 
     // ---- 统计信息 ----
+    /** Number of modeled strains before environment filtering. */
     private int totalStrains;
     private int filteredStrains;
     private int candidateSize;
+    /** EWM weights, calculated over all eligible modeled strains. */
+    private Map<String, Double> environmentWeights;
     /** 遗传算法累计评估的菌群组合数（种群大小 × 实际迭代代数） */
     private long combinationsEvaluated;
 
@@ -82,9 +85,13 @@ public class SynComResult {
         private String isolationSourceLevel3;
         /** 环境适配度得分（0-100） */
         private BigDecimal envScore;
+        private double phMembership;
+        private double salinityMembership;
+        /** TOPSIS relative closeness (0-1); ranking uses full precision. */
+        private double closeness;
         /** PGPR 得分（0-100） */
         private BigDecimal pgprScore;
-        /** 最终综合得分（0-100） */
+        /** TOPSIS closeness × 100, for downstream community fitness. */
         private BigDecimal totalScore;
         /** 五项 PGPR 分项：nitrogenFixation / phosphateSolubilization / iaa / eps / acc */
         private Map<String, Integer> pgprDetail;

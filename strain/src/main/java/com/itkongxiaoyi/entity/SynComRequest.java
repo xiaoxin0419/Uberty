@@ -16,8 +16,8 @@ public class SynComRequest {
     /** 作物名称，如 大麦（来自 crop_tolerance_info，用于耐盐参考） */
     private String crop;
 
-    /** 用户输入的土壤 pH，可空 */
+    /** Target soil pH; may be derived from the selected region if absent. */
     private BigDecimal ph;
-    /** 用户输入的土壤盐度，可空 */
+    /** Required soil salinity in % (w/v), matching strain salt ranges. */
     private BigDecimal salinity;
 }

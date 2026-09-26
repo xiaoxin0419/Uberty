@@ -28,26 +28,12 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * SynCom 推荐算法实现 —— 遗传算法（GA）版。
- *
- * Data source: microbial_strains_pro (pH/salinity ranges and PGPR values).
- *
- * 流程：
- * 1. 模式判定：用户输入盐度 → SOIL_CROP（pH + 盐度参与硬筛选与环境评分，环境权重 40%）
- * 2. Load all strains for environment filtering.
- * 3. 环境硬性筛选：有效 pH / 盐度不在菌株生长区间内 → 淘汰。
- * 4. 单株综合评分（环境 + PGPR 五项）取 Top20 作为候选池。
- * 5. 遗传算法寻优（P=80，pC=0.8，pM=0.1，σ=16，最多 100 代）：
- *    - 适应度 = 0.4 × 成员单株综合分均值 + 0.6 × 两两互作评分均值（互作 = 环境40 + 互补40 + 冗余20）
- *    - 随机初始种群 → 精英保留 σ 株 → 交叉/变异生成新种群；
- *    - 三个收敛准则（种群一致 / 稳态 / 连续 10 代无改善）或达到最大代数即停止。
+ * Model-only environment screening, Gaussian EWM-TOPSIS Top20 and GA community selection.
+ * GA fitness = 40% mean member Ci (scaled to 100) + 60% mean pair interaction score.
  */
 @Service
 public class SynComServiceImpl implements SynComService {
 
-    // ---- 区间边缘宽度 ----
-    private static final BigDecimal PH_EDGE = new BigDecimal("0.5");
-    private static final BigDecimal SALINITY_EDGE = new BigDecimal("0.5");
     /** 两株菌最佳区间重叠比例 ≥ 80% 视为"几乎完全重叠" */
     private static final BigDecimal OVERLAP_FULL_RATIO = new BigDecimal("0.8");
 
@@ -145,23 +131,15 @@ public class SynComServiceImpl implements SynComService {
         BigDecimal ph = userPh ? request.getPh() : regionPh;
         BigDecimal salinity = userSalinity ? request.getSalinity() : null;
 
-        // ---- 作物兜底：选择了作物但未填盐度 → 用作物耐盐阈值推导盐度，强制进入 SOIL_CROP ----
+        // Crop conductivity thresholds (dS/m) cannot supply concentration (% w/v).
         if (salinity == null) {
-            String cropName = blankToNull(request.getCrop());
-            if (cropName != null) {
-                CropTolerance cropInfo = synComMetaMapper.findCropByName(cropName);
-                if (cropInfo != null
-                        && cropInfo.getSalinityThresholdMin() != null
-                        && cropInfo.getSalinityThresholdMax() != null) {
-                    salinity = cropInfo.getSalinityThresholdMin()
-                            .add(cropInfo.getSalinityThresholdMax())
-                            .divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP);
-                }
-            }
+            throw new IllegalArgumentException("Soil salinity in % (w/v) is required");
         }
-        // ---- 盐度必填：未填盐度且作物无法推导（未选作物或作物无阈值数据）→ 报错 ----
-        if (salinity == null) {
-            throw new IllegalArgumentException("Soil salinity is required — it drives the SOIL_CROP mode");
+        if (ph == null) {
+            throw new IllegalArgumentException("Soil pH is required for Gaussian EWM-TOPSIS ranking");
+        }
+        if (ph.signum() < 0 || ph.compareTo(new BigDecimal("14")) > 0 || salinity.signum() < 0) {
+            throw new IllegalArgumentException("pH must be between 0 and 14 and salinity must be nonnegative");
         }
         boolean useSalinityScoring = true;
 
@@ -172,19 +150,24 @@ public class SynComServiceImpl implements SynComService {
         result.setUserPh(userPh);
         result.setUserSalinity(userSalinity);
 
-        // Apply environment filtering to the full strain database.
-        List<MicrobialStrainPro> strains = strainMapper.list(new StrainQueryParam());
+        StrainQueryParam query = new StrainQueryParam();
+        query.setIsmodel(1);
+        List<MicrobialStrainPro> strains = strainMapper.list(query);
         if (strains == null) strains = Collections.emptyList();
 
         List<MicrobialStrainPro> pool = new ArrayList<>();
         for (MicrobialStrainPro s : strains) {
-            if (ph != null && !inRange(ph, s.getPhGrowthMin(), s.getPhGrowthMax())) continue;
-            if (useSalinityScoring && !inRange(salinity, s.getSaltGrowthMin(), s.getSaltGrowthMax())) continue;
-            if (s.getPhOptimumMin() == null || s.getPhOptimumMax() == null) continue;
-            if (useSalinityScoring && (s.getSaltOptimumMin() == null || s.getSaltOptimumMax() == null)) continue;
+            if (!Integer.valueOf(1).equals(s.getIsmodel())) continue;
+            if (!inRange(ph, s.getPhGrowthMin(), s.getPhGrowthMax())) continue;
+            if (!inRange(salinity, s.getSaltGrowthMin(), s.getSaltGrowthMax())) continue;
+            if (!EnvironmentTopsis.validRange(s.getPhOptimumMin(), s.getPhOptimumMax(),
+                    s.getPhGrowthMin(), s.getPhGrowthMax())) continue;
+            if (!EnvironmentTopsis.validRange(s.getSaltOptimumMin(), s.getSaltOptimumMax(),
+                    s.getSaltGrowthMin(), s.getSaltGrowthMax())) continue;
             pool.add(s);
         }
-        result.setTotalStrains(strains.size());
+        result.setTotalStrains((int) strains.stream().filter(s -> Integer.valueOf(1).equals(s.getIsmodel())).count());
+        result.setEnvironmentWeights(Collections.emptyMap());
         result.setFilteredStrains(pool.size());
 
         if (pool.isEmpty()) {
@@ -201,26 +184,21 @@ public class SynComServiceImpl implements SynComService {
             return result;
         }
 
-        // ---- 单株环境评分 ----
-        Map<Integer, Double> envScores = new HashMap<>();
-        for (MicrobialStrainPro s : pool) {
-            double phScore = ph == null ? 70.0 : phScore(ph, s, useSalinityScoring);
-            if (useSalinityScoring) {
-                double salScore = salinityScore(salinity, s);
-                envScores.put(s.getId(), phScore + salScore);
-            } else {
-                envScores.put(s.getId(), phScore);
-            }
+        double[][] memberships = new double[pool.size()][2];
+        for (int i = 0; i < pool.size(); i++) {
+            MicrobialStrainPro s = pool.get(i);
+            memberships[i][0] = EnvironmentTopsis.membership(ph, s.getPhOptimumMin(),
+                    s.getPhOptimumMax(), s.getPhGrowthMin(), s.getPhGrowthMax());
+            memberships[i][1] = EnvironmentTopsis.membership(salinity, s.getSaltOptimumMin(),
+                    s.getSaltOptimumMax(), s.getSaltGrowthMin(), s.getSaltGrowthMax());
         }
-
-        // ---- PGPR 五项按百分位分档 ----
+        EnvironmentTopsis.Result scores = EnvironmentTopsis.evaluate(memberships);
+        result.setEnvironmentWeights(Map.of("ph", scores.weights()[0], "salinity", scores.weights()[1]));
+        // PGPR remains available for community interactions and display, not Top20 ranking.
         Map<Integer, Map<String, Integer>> pgprDetails = pgprScores(pool);
-
-        // ---- 综合得分 ----
-        double envWeight = useSalinityScoring ? 0.4 : 0.3;
-        double pgprWeight = 1 - envWeight;
         List<SynComResult.RankedStrain> ranking = new ArrayList<>();
-        for (MicrobialStrainPro s : pool) {
+        for (int i = 0; i < pool.size(); i++) {
+            MicrobialStrainPro s = pool.get(i);
             SynComResult.RankedStrain r = new SynComResult.RankedStrain();
             r.setId(s.getId());
             r.setNumber(s.getNumber());
@@ -234,16 +212,20 @@ public class SynComServiceImpl implements SynComService {
             r.setIsolationSourceLevel1(s.getIsolationSourceLevel1());
             r.setIsolationSourceLevel2(s.getIsolationSourceLevel2());
             r.setIsolationSourceLevel3(s.getIsolationSourceLevel3());
-            double env = envScores.get(s.getId());
+            r.setPhMembership(memberships[i][0]);
+            r.setSalinityMembership(memberships[i][1]);
+            r.setCloseness(scores.closeness()[i]);
+            double env = scores.closeness()[i] * 100;
             int pgprSum = pgprDetails.get(s.getId()).values().stream().mapToInt(Integer::intValue).sum();
-            double total = env * envWeight + pgprSum * pgprWeight;
+            double total = env;
             r.setEnvScore(round(env));
             r.setPgprScore(new BigDecimal(pgprSum));
             r.setTotalScore(round(total));
             r.setPgprDetail(pgprDetails.get(s.getId()));
             ranking.add(r);
         }
-        ranking.sort(Comparator.comparing(SynComResult.RankedStrain::getTotalScore).reversed());
+        ranking.sort(Comparator.comparingDouble(SynComResult.RankedStrain::getCloseness).reversed()
+                .thenComparing(SynComResult.RankedStrain::getId));
         result.setRanking(ranking);
 
         int candidateN = Math.min(CANDIDATE_SIZE, ranking.size());
@@ -260,47 +242,6 @@ public class SynComServiceImpl implements SynComService {
     // =====================================================================
     // 单株评分
     // =====================================================================
-
-    private double phScore(BigDecimal ph, MicrobialStrainPro s, boolean half) {
-        BigDecimal optMin = s.getPhOptimumMin();
-        BigDecimal optMax = s.getPhOptimumMax();
-        BigDecimal gMin = s.getPhGrowthMin();
-        BigDecimal gMax = s.getPhGrowthMax();
-        if (optMin == null || optMax == null) {
-            optMin = gMin;
-            optMax = gMax;
-        }
-        double best = half ? 50 : 100;
-        double nearBest = half ? 40 : 90;
-        double normal = half ? 30 : 60;
-        double nearEdge = half ? 20 : 30;
-        double p = ph.doubleValue();
-
-        if (inRange(p, optMin, optMax)) return best;
-        double distToBest = distanceToRange(p, optMin.doubleValue(), optMax.doubleValue());
-        if (distToBest <= PH_EDGE.doubleValue()) return nearBest;
-        double edgeDist = boundaryDistance(p, gMin.doubleValue(), gMax.doubleValue());
-        if (edgeDist <= PH_EDGE.doubleValue()) return nearEdge;
-        return normal;
-    }
-
-    private double salinityScore(BigDecimal salinity, MicrobialStrainPro s) {
-        BigDecimal optMin = s.getSaltOptimumMin();
-        BigDecimal optMax = s.getSaltOptimumMax();
-        BigDecimal gMin = s.getSaltGrowthMin();
-        BigDecimal gMax = s.getSaltGrowthMax();
-        if (optMin == null || optMax == null) {
-            optMin = gMin;
-            optMax = gMax;
-        }
-        double v = salinity.doubleValue();
-        if (inRange(v, optMin, optMax)) return 50;
-        double distToBest = distanceToRange(v, optMin.doubleValue(), optMax.doubleValue());
-        if (distToBest <= SALINITY_EDGE.doubleValue()) return 40;
-        double edgeDist = boundaryDistance(v, gMin.doubleValue(), gMax.doubleValue());
-        if (edgeDist <= SALINITY_EDGE.doubleValue()) return 20;
-        return 30;
-    }
 
     private Map<Integer, Map<String, Integer>> pgprScores(List<MicrobialStrainPro> pool) {
         Map<Integer, Map<String, Integer>> result = new HashMap<>();
@@ -745,16 +686,6 @@ public class SynComServiceImpl implements SynComService {
     private boolean inRange(double value, BigDecimal min, BigDecimal max) {
         if (min == null || max == null) return false;
         return value >= min.doubleValue() && value <= max.doubleValue();
-    }
-
-    private double distanceToRange(double value, double min, double max) {
-        if (value < min) return min - value;
-        if (value > max) return value - max;
-        return 0;
-    }
-
-    private double boundaryDistance(double value, double min, double max) {
-        return Math.min(value - min, max - value);
     }
 
     private BigDecimal round(double value) {
