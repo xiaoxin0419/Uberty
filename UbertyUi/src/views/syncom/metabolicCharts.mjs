@@ -1,5 +1,6 @@
 const colors = ['#3d83a6', '#4b9f76', '#dda137', '#c35a38', '#8271a5', '#527c6b', '#c379a4', '#667ba3']
 export const genusName = node => node.genus || 'Unknown genus'
+// 阶段3展示：本次Top20共用属颜色，切换组合不改变同属颜色；本文件不参与排名。
 export function genusPalette(communities) {
   const genera = [...new Set(communities.flatMap(c => c.nodes.map(genusName)))].sort()
   return Object.fromEntries(genera.map((g, i) => [g, colors[i % colors.length]]))
@@ -7,6 +8,7 @@ export function genusPalette(communities) {
 const fmt = value => Number(value).toFixed(3)
 const scoreLabel = (value, missing) => missing ? "0 (missing, counted as zero)" : fmt(value)
 
+// 子流程A：有值且MIP>0画合作边；任一指标缺失画白色占位边，提示仍区分两项缺失。
 export function metabolicNetworkOptions(community, palette, mipMax) {
   return {
     tooltip: { renderMode: 'richText', formatter: p => p.dataType === 'edge'
@@ -27,6 +29,8 @@ export function metabolicNetworkOptions(community, palette, mipMax) {
   }
 }
 
+// 子流程B：沿用后端属/编号顺序；正常值、对角线、属色条、缺失格分别渲染。
+// 非对角null显示浅色0*，不混同实测0；MIP共用上限，MRO固定0到1。
 export function metabolicHeatmapOptions(community, metric, mipMax, palette) {
   const matrix = metric === 'mip' ? community.mipMatrix : community.mroMatrix
   const labels = community.nodes.map(n => n.number)

@@ -24,8 +24,11 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Model-only environment screening, Gaussian EWM-TOPSIS Top20 and GA community selection.
- * NSGA-II maximizes minimum Ci, mean Bray-Curtis and mean generalized Jaccard distance.
+ * 群落推荐总入口：负责数据库筛选、输入/输出组装和三个阶段的串联。
+ * 第一阶段 EnvironmentTopsis：环境适应性 Ci → 单菌 Top20。
+ * 第二阶段 SynComNsga2：五株群落优化 → 最终存活群落（最多80个）。
+ * 第三阶段 MetabolicRankingService：读取已有 MIP/MRO → 双排名融合 → 综合 Top20。
+ * 算法分别放在上述三个类中；本类不实现遗传算子或代谢模型重建。
  */
 @Service
 public class SynComServiceImpl implements SynComService {
@@ -99,7 +102,7 @@ public class SynComServiceImpl implements SynComService {
 
     @Override
     public SynComResult recommend(SynComRequest request) {
-        // ---- 地区维度：根据省份+城市+土壤类型推导默认 pH ----
+        // 【输入准备】用户 pH 优先，否则使用地区土壤区间中点；盐度必须按 % w/v 输入。
         BigDecimal regionPh = resolveRegionPh(request);
         boolean userPh = request.getPh() != null;
         boolean userSalinity = request.getSalinity() != null;
@@ -125,6 +128,7 @@ public class SynComServiceImpl implements SynComService {
         result.setUserPh(userPh);
         result.setUserSalinity(userSalinity);
 
+        // 【阶段1 / 1.1 候选资格】只读 ismodel=1；随后校验目标落在生长范围及范围数据完整性。
         StrainQueryParam query = new StrainQueryParam();
         query.setIsmodel(1);
         List<MicrobialStrainPro> strains = strainMapper.list(query);
@@ -145,6 +149,7 @@ public class SynComServiceImpl implements SynComService {
         result.setEnvironmentWeights(Collections.emptyMap());
         result.setFilteredStrains(pool.size());
 
+        // 空池也经过后两阶段的空输入分支，统一返回状态，避免前端收到不完整结构。
         if (pool.isEmpty()) {
             result.setRanking(Collections.emptyList());
             result.setCandidateSize(0);
@@ -153,6 +158,7 @@ public class SynComServiceImpl implements SynComService {
             return result;
         }
 
+        // 【阶段1 / 1.2 环境量化】每行一株菌，两列分别为 pH 与盐度高斯隶属度。
         double[][] memberships = new double[pool.size()][2];
         for (int i = 0; i < pool.size(); i++) {
             MicrobialStrainPro s = pool.get(i);
@@ -161,6 +167,7 @@ public class SynComServiceImpl implements SynComService {
             memberships[i][1] = EnvironmentTopsis.membership(salinity, s.getSaltOptimumMin(),
                     s.getSaltOptimumMax(), s.getSaltGrowthMin(), s.getSaltGrowthMax());
         }
+        // 【阶段1 / 1.3 单菌评分】全池熵权 + TOPSIS；Ci 越大环境适应性排序越靠前。
         EnvironmentTopsis.Result scores = EnvironmentTopsis.evaluate(memberships);
         result.setEnvironmentWeights(Map.of("ph", scores.weights()[0], "salinity", scores.weights()[1]));
         // PGPR remains available for community interactions and display, not Top20 ranking.
@@ -196,6 +203,7 @@ public class SynComServiceImpl implements SynComService {
             r.setPgprRaw(raw);
             ranking.add(r);
         }
+        // 【阶段1 / 1.4 入围】Ci 降序、同分按主键稳定排列；截取最多20株，不按 PGPR 加权。
         ranking.sort(Comparator.comparingDouble(SynComResult.RankedStrain::getCloseness).reversed()
                 .thenComparing(SynComResult.RankedStrain::getId));
         result.setRanking(ranking);
@@ -204,15 +212,18 @@ public class SynComServiceImpl implements SynComService {
         result.setCandidateSize(candidateN);
         List<SynComResult.RankedStrain> candidates = ranking.subList(0, candidateN);
 
+        // 【阶段2】仅在 Top20 内检查原始 PGPR，归一化并优化五株组合；不从第21名后补位。
         SynComNsga2.optimize(candidates, request.getRandomSeed() == null ? 20260927L : request.getRandomSeed(), result);
+        // 【阶段3】同一批群落做 GA/代谢双排名，积分相加取综合 Top20，默认选综合第一名。
         metabolicRankingService.attach(result);
         return result;
     }
 
     // =====================================================================
-    // 单株评分
+    // 兼容展示字段：旧 PGPR 分档分数，不参与 Ci、F1/F2/F3 或第三阶段综合得分。
     // =====================================================================
 
+    /** 仅生成旧接口展示分档；这里缺失值的5分占位不是实测值，阶段2另用 pgprRaw 校验。 */
     private Map<Integer, Map<String, Integer>> pgprScores(List<MicrobialStrainPro> pool) {
         Map<Integer, Map<String, Integer>> result = new HashMap<>();
         for (MicrobialStrainPro s : pool) {
@@ -262,7 +273,7 @@ public class SynComServiceImpl implements SynComService {
     }
 
     // =====================================================================
-    // 遗传算法
+    // 通用辅助：闭区间判断和兼容展示值舍入（遗传算法见 SynComNsga2）。
     // =====================================================================
 
     private boolean inRange(BigDecimal value, BigDecimal min, BigDecimal max) {

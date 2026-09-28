@@ -5,7 +5,12 @@ import com.itkongxiaoyi.entity.SynComResult.*;
 import java.math.BigDecimal;
 import java.util.*;
 
-/** Fixed-cardinality binary NSGA-II. No scalar fitness or inferred ecological interactions. */
+/**
+ * 第二阶段：以第一阶段 Top20 为上限，用固定五株二进制编码进行 NSGA-II 群落优化。
+ * 子流程：PGPR资格检查 → Min-max归一化/菌对距离 → 穷举或遗传搜索 → 输出群落。
+ * 三个目标均最大化：F1=min(Ci)，F2=十对平均Bray-Curtis，F3=十对平均广义Jaccard距离。
+ * 输出第一帕累托层用于阶段2展示，另将全部最终存活群落交给阶段3；不记录逐代曲线。
+ */
 final class SynComNsga2 {
     static final String[] KEYS = {"iaa", "phosphateSolubilization", "nitrogenFixation", "eps", "acc"};
     static final int SIZE = 5, POPULATION = 80, GENERATIONS = 500;
@@ -16,6 +21,7 @@ final class SynComNsga2 {
     private final double[][] bc, jac;
     private final Map<Integer, Individual> cache = new HashMap<>();
 
+    /** 一个群落：mask 中恰好五个1；rank 从0开始，crowding 仅用于保留目标空间多样性。 */
     static final class Individual {
         final int mask;
         final double[] objectives;
@@ -24,6 +30,7 @@ final class SynComNsga2 {
         Individual(int mask, double... objectives) { this.mask = mask; this.objectives = objectives; }
     }
 
+    /** 2.2 在有效候选池内逐功能归一化；常量列跳过，并预计算对称菌对距离以供组合复用。 */
     private SynComNsga2(List<RankedStrain> candidates, long seed, SynComResult result) {
         this.candidates = candidates;
         random = new Random(seed);
@@ -49,6 +56,7 @@ final class SynComNsga2 {
         }
     }
 
+    /** 阶段2入口；结果写入共享DTO，随机数实例属于本次请求，相同种子可复现。 */
     static void optimize(List<RankedStrain> top, long seed, SynComResult result) {
         result.setRandomSeed(seed);
         result.setMaxGenerations(GENERATIONS);
@@ -57,6 +65,7 @@ final class SynComNsga2 {
         result.setParetoSolutions(new ArrayList<>());
         result.setFinalistSolutions(new ArrayList<>());
         result.setInactivePgprMetrics(new ArrayList<>());
+        // 2.1 五项原始 PGPR 必须完整、非负、有限；不补零、不从 Top20 外补位。
         List<RankedStrain> eligible = new ArrayList<>();
         List<Integer> excluded = new ArrayList<>();
         for (RankedStrain strain : top) {
@@ -72,6 +81,7 @@ final class SynComNsga2 {
         result.setOptimizationCandidateIds(eligible.stream().map(RankedStrain::getId).toList());
         long count = combinations(eligible.size());
         result.setPossibleCombinations(count);
+        // 2.3 可行性分支：不足5株返回；C(n,5)<=80全穷举，否则运行80个体、500代搜索。
         if (eligible.size() < SIZE) {
             result.setOptimizationStatus("INSUFFICIENT_DATA");
             result.setOptimizationMessage("Fewer than five Top20 strains have complete nonnegative PGPR measurements. No replacements or missing-value imputation were used.");
@@ -93,6 +103,7 @@ final class SynComNsga2 {
             population = new ArrayList<>();
             for (int i = 0; i < p; i++) population.add(engine.evaluate(initial.get(i)));
             rank(population);
+            // 2.4 每代：锦标赛选父代 → 两点交叉/五株修复 → 交换变异 → 去重 → 精英生存。
             for (int generation = 1; generation <= GENERATIONS; generation++) {
                 LinkedHashMap<Integer, Individual> offspring = new LinkedHashMap<>();
                 // Bounded retries: never spin forever when diversity collapses.
@@ -121,6 +132,7 @@ final class SynComNsga2 {
             result.setOptimizationStatus("NSGA2_COMPLETE");
             result.setOptimizationMessage("500 generations completed. This is the final population's approximate Pareto front, not a guarantee of global optimality.");
         }
+        // 2.5 输出：前沿默认按 F1→F2→F3 展示；第三阶段拿全部存活群落，而非仅第一层。
         List<Individual> front = rank(population).get(0);
         front.sort(Comparator.<Individual>comparingDouble(v -> v.objectives[0]).reversed()
                 .thenComparing(Comparator.<Individual>comparingDouble(v -> v.objectives[1]).reversed())
@@ -137,6 +149,7 @@ final class SynComNsga2 {
         result.setSyncom(selected);
     }
 
+    /** C(n,5)：统计不同五株组合数量，避免强行凑满80个重复群落。 */
     static long combinations(int n) {
         if (n < SIZE) return 0;
         long value = 1;
@@ -144,6 +157,7 @@ final class SynComNsga2 {
         return value;
     }
 
+    /** 枚举所有合法五株编码（最多 C(20,5)=15504），也用于搜索去重后的补充抽样。 */
     static List<Integer> masks(int n) {
         List<Integer> result = new ArrayList<>();
         for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++)
@@ -152,6 +166,7 @@ final class SynComNsga2 {
         return result;
     }
 
+    /** BC=Σ|a-b|/Σ(a+b)；广义Jaccard距离=1-Σmin/Σmax。双零向量距离约定为0。 */
     static double[] distances(double[] a, double[] b) {
         double difference = 0, sum = 0, min = 0, max = 0;
         for (int k = 0; k < a.length; k++) {
@@ -161,6 +176,7 @@ final class SynComNsga2 {
         return new double[]{sum == 0 ? 0 : difference / sum, max == 0 ? 0 : 1 - min / max};
     }
 
+    /** 按组合编码缓存 F1/F2/F3；五株恰好十对，距离只表示功能差异，不代表代谢合作。 */
     private Individual evaluate(int mask) {
         return cache.computeIfAbsent(mask, key -> {
             double f1 = 1, f2 = 0, f3 = 0;
@@ -174,6 +190,7 @@ final class SynComNsga2 {
         });
     }
 
+    /** 最大化支配：a所有目标不差于b，且至少一个严格更好。 */
     static boolean dominates(Individual a, Individual b) {
         boolean better = false;
         for (int k = 0; k < 3; k++) {
@@ -183,6 +200,7 @@ final class SynComNsga2 {
         return better;
     }
 
+    /** 非支配分层并计算各层拥挤距离；第三阶段也复用它，在共同样本内重算GA层级。 */
     static List<List<Individual>> rank(List<Individual> population) {
         int n = population.size();
         List<List<Integer>> dominated = new ArrayList<>();
@@ -207,6 +225,7 @@ final class SynComNsga2 {
         return fronts;
     }
 
+    /** 同层目标空间稀疏度；极差为0的轴完全跳过，不除零，也不赋予伪边界优势。 */
     static void crowding(List<Individual> front) {
         for (Individual item : front) item.crowding = 0;
         for (int k = 0; k < 3; k++) {
@@ -223,6 +242,7 @@ final class SynComNsga2 {
         }
     }
 
+    /** 二元锦标赛：优先较低层级，再优先较大拥挤距离，完全相同随机选。 */
     private Individual tournament(List<Individual> population) {
         Individual a = population.get(random.nextInt(population.size()));
         Individual b = population.get(random.nextInt(population.size()));
@@ -231,6 +251,7 @@ final class SynComNsga2 {
         return random.nextBoolean() ? a : b;
     }
 
+    /** 以0.85概率交换二进制片段；不是SBX，交叉后修复到恰好五株。 */
     private int[] cross(int a, int b) {
         if (random.nextDouble() >= CROSSOVER) return new int[]{a, b};
         int left = random.nextInt(candidates.size() + 1), right;
@@ -240,23 +261,27 @@ final class SynComNsga2 {
         return new int[]{repair((a & ~segment) | (b & segment)), repair((b & ~segment) | (a & segment))};
     }
 
+    /** 随机增删选中位，满足群落固定五株约束。 */
     private int repair(int mask) {
         while (Integer.bitCount(mask) > SIZE) mask &= ~(1 << chooseBit(mask, true));
         while (Integer.bitCount(mask) < SIZE) mask |= 1 << chooseBit(mask, false);
         return mask;
     }
 
+    /** 从选中/未选中位置中均匀抽取一位，供修复和变异使用。 */
     private int chooseBit(int mask, boolean selected) {
         List<Integer> positions = new ArrayList<>();
         for (int i = 0; i < candidates.size(); i++) if (((mask & (1 << i)) != 0) == selected) positions.add(i);
         return positions.get(random.nextInt(positions.size()));
     }
 
+    /** 每个子代以0.05概率调用：一株换出、一株换入；不修改菌株基因组。 */
     private int swap(int mask) {
         int remove = chooseBit(mask, true), add = chooseBit(mask, false);
         return (mask & ~(1 << remove)) | (1 << add);
     }
 
+    /** 父子代去重合并后，按非支配层逐层收取；末层按拥挤距离截断。 */
     private static List<Individual> survive(List<Individual> merged, int size) {
         List<Individual> next = new ArrayList<>();
         for (List<Individual> front : rank(merged)) {
@@ -268,6 +293,7 @@ final class SynComNsga2 {
         return next;
     }
 
+    /** 编码转DTO：五株成员、原始/归一化PGPR、十对功能距离、雷达图均值及三个目标。 */
     private ParetoSolution solution(Individual item) {
         ParetoSolution result = new ParetoSolution();
         result.setF1(item.objectives[0]); result.setF2(item.objectives[1]); result.setF3(item.objectives[2]);

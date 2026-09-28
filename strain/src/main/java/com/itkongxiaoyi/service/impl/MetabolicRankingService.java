@@ -11,15 +11,22 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.BiConsumer;
 
+/**
+ * 第三阶段：读取已有代谢评分 → 同样本双排名 → 综合Top20 → 网络/热图数据。
+ * 不运行蛋白注释或代谢模型重建；数据来自 strain_pair_metabolic_scores。
+ * 菌对外键语义是菌株 number，而非主键id；缺失评分按0参与排名，并单独标记。
+ */
 @Service
 public class MetabolicRankingService {
     private final StrainPairMetabolicMapper mapper;
     public MetabolicRankingService(StrainPairMetabolicMapper mapper) { this.mapper = mapper; }
 
+    /** 阶段3入口：接收全部存活群落，写回代谢结果，并把默认群落更新为综合第一名。 */
     public void attach(SynComResult result) {
         List<ParetoSolution> finalists = result.getFinalistSolutions() == null ? List.of() : result.getFinalistSolutions();
         MetabolicRankingResult output;
         try { output = rank(finalists); }
+        // 数据源故障不同于某项评分缺失：不可将查询失败伪装为全零结果。
         catch (DataAccessException ex) {
             output = new MetabolicRankingResult();
             output.setSubmittedCount(finalists.size());
@@ -35,6 +42,7 @@ public class MetabolicRankingService {
         }
     }
 
+    /** 排名主流程：先确定共同参赛群落，再做全部排名，最后截取展示的20个。 */
     MetabolicRankingResult rank(List<ParetoSolution> finalists) {
         MetabolicRankingResult output = new MetabolicRankingResult();
         output.setSubmittedCount(finalists.size());
@@ -42,6 +50,7 @@ public class MetabolicRankingService {
             output.setStatus("NO_CANDIDATES"); output.setMessage("No five-strain communities are available for metabolic ranking.");
             return output;
         }
+        // 3.1 收集去重number并核对身份；一次查询所有相关菌对，跨群落复用评分。
         Set<Long> numbers = new TreeSet<>();
         Map<Long, Set<Integer>> identities = new HashMap<>();
         for (ParetoSolution solution : finalists) for (Member member : solution.getMembers()) {
@@ -57,7 +66,8 @@ public class MetabolicRankingService {
                     && row.getStrainANumber() < row.getStrainBNumber())
                 scores.put(key(row.getStrainANumber(), row.getStrainBNumber()), row);
         }
-        List<Community> complete = new ArrayList<>();
+        // 3.2 共同参赛集合：排除非法身份/非空非法分数；允许空值，community中分别补零。
+        List<Community> eligibleCommunities = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (ParetoSolution solution : finalists) {
             if (!seen.add(solution.getKey())) continue;
@@ -78,50 +88,54 @@ public class MetabolicRankingService {
                 }
             }
             if (!excluded.getReasons().isEmpty()) output.getExcluded().add(excluded);
-            else complete.add(community(solution, scores));
+            else eligibleCommunities.add(community(solution, scores));
         }
-        int n = complete.size();
+        int n = eligibleCommunities.size();
         output.setRankedCount(n);
         if (n == 0) {
             output.setStatus("MISSING_SCORES");
             output.setMessage("No community has valid strain identities and scores. Null or absent scores are allowed and counted as zero.");
             return output;
         }
-        // Recompute Pareto layers on the SAME complete cohort used for all metabolic ranks.
+        // 3.3 同一样本重算GA排名：帕累托层升序，同层按F1→F2→F3降序；不是重新运行遗传搜索。
         List<SynComNsga2.Individual> individuals = new ArrayList<>();
         for (int i = 0; i < n; i++) {
-            ParetoSolution s = complete.get(i).getSolution();
+            ParetoSolution s = eligibleCommunities.get(i).getSolution();
             individuals.add(new SynComNsga2.Individual(i, s.getF1(), s.getF2(), s.getF3()));
         }
         SynComNsga2.rank(individuals);
-        for (int i = 0; i < n; i++) complete.get(i).setGeneticFront(individuals.get(i).rank + 1);
+        for (int i = 0; i < n; i++) eligibleCommunities.get(i).setGeneticFront(individuals.get(i).rank + 1);
         Comparator<Community> genetic = Comparator.comparingInt(Community::getGeneticFront)
                 .thenComparing(Comparator.comparingDouble((Community c) -> c.getSolution().getF1()).reversed())
                 .thenComparing(Comparator.comparingDouble((Community c) -> c.getSolution().getF2()).reversed())
                 .thenComparing(Comparator.comparingDouble((Community c) -> c.getSolution().getF3()).reversed());
-        assignRanks(complete, genetic, Community::setGeneticRank);
-        assignRanks(complete, Comparator.comparingDouble(Community::getMipSum).reversed(), Community::setMipRank);
-        assignRanks(complete, Comparator.comparingDouble(Community::getMroSum), Community::setMroRank);
-        for (Community c : complete) c.setMetabolicScore(2 * (n + 1) - c.getMipRank() - c.getMroRank());
-        assignRanks(complete, Comparator.comparingDouble(Community::getMetabolicScore).reversed(), Community::setMetabolicRank);
-        for (Community c : complete) {
+        assignRanks(eligibleCommunities, genetic, Community::setGeneticRank);
+        // 3.4 模型排名：MIP总和降序、MRO总和升序；各自转N+1-r积分，相加后再排代谢名次。
+        assignRanks(eligibleCommunities, Comparator.comparingDouble(Community::getMipSum).reversed(), Community::setMipRank);
+        assignRanks(eligibleCommunities, Comparator.comparingDouble(Community::getMroSum), Community::setMroRank);
+        for (Community c : eligibleCommunities) c.setMetabolicScore(2 * (n + 1) - c.getMipRank() - c.getMroRank());
+        assignRanks(eligibleCommunities, Comparator.comparingDouble(Community::getMetabolicScore).reversed(), Community::setMetabolicRank);
+        // 3.5 两阶段等权融合：综合分=(N+1-GA名次)+(N+1-代谢名次)，越高越好。
+        for (Community c : eligibleCommunities) {
             c.setGeneticRankPoints(n + 1 - c.getGeneticRank());
             c.setMetabolicRankPoints(n + 1 - c.getMetabolicRank());
             c.setCombinedScore(c.getGeneticRankPoints() + c.getMetabolicRankPoints());
         }
-        assignRanks(complete, Comparator.comparingDouble(Community::getCombinedScore).reversed(), Community::setFinalRank);
-        complete.sort(Comparator.comparingDouble(Community::getCombinedScore).reversed()
+        assignRanks(eligibleCommunities, Comparator.comparingDouble(Community::getCombinedScore).reversed(), Community::setFinalRank);
+        eligibleCommunities.sort(Comparator.comparingDouble(Community::getCombinedScore).reversed()
                 .thenComparingDouble(Community::getMetabolicRank).thenComparing(genetic)
                 .thenComparing(c -> c.getSolution().getKey()));
-        output.setTopCommunities(new ArrayList<>(complete.subList(0, Math.min(20, n))));
+        // 3.6 排完全部N个后才取Top20；同分保留并列名次，列表另做稳定排序。
+        output.setTopCommunities(new ArrayList<>(eligibleCommunities.subList(0, Math.min(20, n))));
         output.setMipColorMax(Math.max(1, output.getTopCommunities().stream().flatMap(c -> c.getPairs().stream())
                 .mapToDouble(Pair::getMip).max().orElse(1)));
-        boolean imputed = complete.stream().anyMatch(c -> c.getMissingPairCount() > 0);
+        boolean imputed = eligibleCommunities.stream().anyMatch(c -> c.getMissingPairCount() > 0);
         output.setStatus(imputed ? "COMPLETE_WITH_IMPUTATION" : output.getExcluded().isEmpty() ? "COMPLETE" : "COMPLETE_WITH_EXCLUSIONS");
         output.setMessage("Both rankings use exactly the same " + n + " communities. Best rank earns N points; the two rank points are added. Missing scores count as zero and are marked separately; missing MRO may improve the rank. No new simulations are run.");
         return output;
     }
 
+    /** 统一平均名次：并列占第1、2名时均记1.5；避免用任意排序打破数学上的同分。 */
     private static void assignRanks(List<Community> values, Comparator<Community> comparator,
                                     BiConsumer<Community, Double> setter) {
         List<Community> sorted = new ArrayList<>(values); sorted.sort(comparator);
@@ -134,16 +148,20 @@ public class MetabolicRankingService {
         }
     }
 
+    /** 数据库number虽为文本，菌对表要求数值键；无法安全转成Long则拒绝关联。 */
     private static Long number(String value) {
         if (value == null || !value.trim().matches("[0-9]+")) return null;
         try { return Long.parseLong(value.trim()); } catch (NumberFormatException ex) { return null; }
     }
+    /** 无向菌对规范键，与表内 A<B 约束一致。 */
     private static String key(long a, long b) { return Math.min(a,b) + ":" + Math.max(a,b); }
+    /** 空记录/空指标合法（后续补零）；NaN、无穷、负MIP或越界MRO不是缺失，仍拒绝。 */
     private static boolean valid(StrainPairMetabolicScore row) {
         return row == null || ((row.getMipScore() == null || (Double.isFinite(row.getMipScore()) && row.getMipScore() >= 0))
                 && (row.getMroScore() == null || (Double.isFinite(row.getMroScore()) && row.getMroScore() >= 0 && row.getMroScore() <= 1)));
     }
 
+    /** 3.7 组装展示数据：属/编号同序，十对评分、对称矩阵、节点强度和网络指标。 */
     private static Community community(ParetoSolution solution, Map<String, StrainPairMetabolicScore> scores) {
         Community c = new Community(); c.setSolution(solution);
         List<Member> sorted = new ArrayList<>(solution.getMembers());
@@ -158,6 +176,8 @@ public class MetabolicRankingService {
         for (int i = 0; i < 5; i++) for (int j = i + 1; j < 5; j++) {
             StrainPairMetabolicScore score = scores.get(key(number(sorted.get(i).getNumber()), number(sorted.get(j).getNumber())));
             Pair pair = new Pair(); pair.setNumberA(sorted.get(i).getNumber()); pair.setNumberB(sorted.get(j).getNumber());
+            // 分别标记两项缺失：计算值用0，矩阵缺失保留null；对角线同样null但由位置区分。
+            // 前端用白线/浅色0*呈现缺失，真实0仍为有效值；缺失MRO补零可能提高排名。
             pair.setMipMissing(score == null || score.getMipScore() == null);
             pair.setMroMissing(score == null || score.getMroScore() == null);
             pair.setMip(pair.isMipMissing() ? 0 : score.getMipScore());
@@ -171,6 +191,7 @@ public class MetabolicRankingService {
             c.getNodes().get(j).setStrength(c.getNodes().get(j).getStrength() + pair.getMip());
         }
         c.setMipSum(mipSum.doubleValue()); c.setMroSum(mroSum.doubleValue());
+        // 白色占位线不额外贡献指标：密度=count(MIP>0)/10，平均强度=2ΣMIP/5。
         c.setDensity(c.getEdgeCount() / 10.0); c.setAverageStrength(c.getMipSum() * 2 / 5);
         return c;
     }

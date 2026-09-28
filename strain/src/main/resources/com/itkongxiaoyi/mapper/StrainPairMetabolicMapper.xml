@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.itkongxiaoyi.mapper.StrainPairMetabolicMapper">
+    <!-- 字段名虽带id，实际关联菌株number；两端同时过滤，空集合不扫描全表。 -->
     <select id="findWithinNumbers" resultType="com.itkongxiaoyi.entity.StrainPairMetabolicScore">
         SELECT strain_a_id AS strainANumber, strain_b_id AS strainBNumber,
                mip_score AS mipScore, mro_score AS mroScore
