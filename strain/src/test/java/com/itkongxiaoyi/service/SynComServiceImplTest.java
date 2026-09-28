@@ -25,6 +25,8 @@ import static org.mockito.Mockito.*;
 class SynComServiceImplTest {
     @Mock
     private StrainMapper strainMapper;
+    @Mock
+    private com.itkongxiaoyi.service.impl.MetabolicRankingService metabolicRankingService;
     @InjectMocks
     private SynComServiceImpl service;
 
@@ -102,6 +104,23 @@ class SynComServiceImplTest {
     }
 
     @Test
+    void missingPgprInTopTwentyDoesNotPullInLowerRankedStrains() {
+        List<MicrobialStrainPro> strains = new ArrayList<>();
+        for (int id = 1; id <= 25; id++) {
+            MicrobialStrainPro row = strain(id, "Soil");
+            if (id <= 16) row.setAccDeaminase(null);
+            strains.add(row);
+        }
+        when(strainMapper.list(any())).thenReturn(strains);
+        SynComResult result = service.recommend(request());
+        assertEquals(20, result.getCandidateSize());
+        assertEquals(List.of(17,18,19,20), result.getOptimizationCandidateIds());
+        assertEquals(16, result.getExcludedPgprIds().size());
+        assertEquals("INSUFFICIENT_DATA", result.getOptimizationStatus());
+        assertNull(result.getSyncom());
+    }
+
+    @Test
     void returnsEmptyRankingWhenNoEligibleStrainsExist() {
         when(strainMapper.list(any())).thenReturn(List.of());
         SynComResult result = service.recommend(request());
@@ -121,6 +140,11 @@ class SynComServiceImplTest {
         MicrobialStrainPro strain = new MicrobialStrainPro();
         strain.setId(id);
         strain.setIsmodel(1);
+        strain.setIaaProduction(BigDecimal.ONE);
+        strain.setPhosphateSolubilization(BigDecimal.ONE);
+        strain.setNitrogenFixation(BigDecimal.ONE);
+        strain.setEpsProduction(BigDecimal.ONE);
+        strain.setAccDeaminase(BigDecimal.ONE);
         strain.setIsolationSourceLevel1(source);
         strain.setPhGrowthMin(new BigDecimal("5"));
         strain.setPhGrowthMax(new BigDecimal("9"));

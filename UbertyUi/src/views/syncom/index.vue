@@ -1,14 +1,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
+import { genusName, genusPalette, metabolicNetworkOptions, metabolicHeatmapOptions } from './metabolicCharts.mjs'
 import {
   ArrowDown,
   Check,
   DataAnalysis,
   MagicStick,
   Search,
-  Setting,
-  TrendCharts
+  Setting
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -37,19 +37,14 @@ const result = ref(null)
 const activePanels = ref(['location', 'soil', 'crop'])
 const radarEl = ref()
 const networkEl = ref()
-const fitnessEl = ref()
+const mipHeatmapEl = ref()
+const mroHeatmapEl = ref()
+let mipHeatmapChart
+let mroHeatmapChart
 let radarChart
 let networkChart
-let fitnessChart
 
 const nodeColors = ['#2d7580', '#4e998b', '#b8756a', '#8e708e', '#b45f5c']
-const interactionLineStyles = {
-  Synergism: { color: '#398b78', width: 2.6, type: 'solid' },
-  Commensalism: { color: '#6f9f94', width: 1.8, type: 'solid' },
-  Neutralism: { color: '#a7aeb0', width: 1.8, type: 'dotted' },
-  Competition: { color: '#d08a38', width: 1.8, type: 'dashed' },
-  Antagonism: { color: '#c0553f', width: 2.4, type: 'solid' }
-}
 
 const FUNCTION_TARGETS = [
   { key: 'nitrogenFixation', label: '固氮', description: 'Nitrogen fixation', aliases: ['固氮', 'nitrogen fixation', 'nf'] },
@@ -254,8 +249,23 @@ const rankingStrains = computed(() => {
     Number(item.pgprDetail?.[target.key]) === 20
   ))
 })
-const syncomMembers = computed(() => result.value?.syncom?.members || [])
-const pairwise = computed(() => result.value?.syncom?.pairwise || [])
+const selectedSolutionIndex = ref(0)
+const metabolicResult = computed(() => result.value?.metabolicRanking)
+const finalCommunities = computed(() => metabolicResult.value?.topCommunities || [])
+const selectedCommunity = computed(() => finalCommunities.value[selectedSolutionIndex.value])
+const displayedSolutions = computed(() => finalCommunities.value.length
+  ? finalCommunities.value.map(c => c.solution) : (result.value?.paretoSolutions || []))
+const selectedSolution = computed(() => displayedSolutions.value[selectedSolutionIndex.value])
+const taxonomyColors = computed(() => genusPalette(finalCommunities.value))
+const chooseCommunity = async row => {
+  selectedSolutionIndex.value = finalCommunities.value.findIndex(c => c.solution.key === row.solution.key)
+  await selectSolution()
+}
+const syncomMembers = computed(() => selectedSolution.value?.members || [])
+const pairwise = computed(() => selectedSolution.value?.pairwise || [])
+const formatObjective = value => value == null ? '--' : Number(value).toFixed(4)
+const selectSolution = async () => { await nextTick(); renderCharts() }
+
 
 const onProvinceChange = async () => {
   city.value = ''
@@ -347,164 +357,61 @@ const dominantFunction = (detail) => {
 const pgprSummary = (detail) => {
   if (!detail) return '-'
   return Object.entries(pgprLabel)
-    .map(([k, l]) => `${l}${detail[k] ?? 0}`)
+    .map(([k, l]) => `${l}: ${Number(detail[k] ?? 0).toFixed(3)}`)
     .join(' · ')
 }
 
 const renderCharts = () => {
   radarChart?.dispose()
   networkChart?.dispose()
-  fitnessChart?.dispose()
-
-  // ---- 遗传算法进化曲线 ----
-  const bestHistory = result.value?.bestFitnessHistory || []
-  const avgHistory = result.value?.avgFitnessHistory || []
-  if (fitnessEl.value && bestHistory.length) {
-    fitnessChart = echarts.init(fitnessEl.value)
-    fitnessChart.setOption({
-      color: ['#2f806f', '#b0a08a'],
-      tooltip: { trigger: 'axis' },
-      legend: { data: ['Best fitness', 'Average fitness'], top: 0, textStyle: { fontSize: 10, color: '#5d6e71' } },
-      grid: { left: 42, right: 18, top: 32, bottom: 30 },
-      xAxis: {
-        type: 'category',
-        name: 'Generation',
-        nameTextStyle: { fontSize: 10, color: '#7a878a' },
-        axisLabel: { fontSize: 9, color: '#7a878a' },
-        axisLine: { lineStyle: { color: '#c4d0d0' } }
-      },
-      yAxis: {
-        type: 'value',
-        name: 'Fitness',
-        min: 0,
-        max: 100,
-        nameTextStyle: { fontSize: 10, color: '#7a878a' },
-        axisLabel: { fontSize: 9, color: '#7a878a' },
-        splitLine: { lineStyle: { color: '#e4eaeb' } }
-      },
-      series: [
-        {
-          name: 'Best fitness',
-          type: 'line',
-          smooth: true,
-          symbol: 'none',
-          data: bestHistory,
-          lineStyle: { width: 2.4 },
-          areaStyle: { color: 'rgba(47,128,111,.10)' }
-        },
-        {
-          name: 'Average fitness',
-          type: 'line',
-          smooth: true,
-          symbol: 'none',
-          data: avgHistory,
-          lineStyle: { width: 1.6, type: 'dashed' }
-        }
-      ]
+  mipHeatmapChart?.dispose()
+  mroHeatmapChart?.dispose()
+  if (radarEl.value) {
+    const means = selectedSolution.value?.meanFunctions || {}
+    radarChart = echarts.init(radarEl.value)
+    radarChart.setOption({
+      tooltip: {},
+      radar: { indicator: Object.entries(pgprLabel).map(([key, name]) => ({ name, max: 1 })) },
+      series: [{ type: 'radar', data: [{
+        name: 'Mean normalized PGPR', value: Object.keys(pgprLabel).map(key => means[key] ?? 0)
+      }] }]
     })
   }
-
-  const radar = result.value?.radar || {}
-  radarChart = echarts.init(radarEl.value)
-  radarChart.setOption({
-    color: ['#3c8d82'],
-    tooltip: {},
-    radar: {
-      center: ['50%', '53%'],
-      radius: '67%',
-      splitNumber: 5,
-      indicator: [
-        { name: 'Nitrogen\nfixation', max: 100 },
-        { name: 'Phosphate\nsolubilization', max: 100 },
-        { name: 'IAA\nproduction', max: 100 },
-        { name: 'EPS\nproduction', max: 100 },
-        { name: 'ACC\ndeaminase', max: 100 }
-      ],
-      axisName: { color: '#53636a', fontSize: 11, lineHeight: 14 },
-      splitArea: { areaStyle: { color: ['#f8fbfa', '#f1f7f5'] } },
-      splitLine: { lineStyle: { color: '#cbd9d6' } },
-      axisLine: { lineStyle: { color: '#baccc8' } }
-    },
-    series: [{
-      type: 'radar',
-      symbol: 'circle',
-      symbolSize: 5,
-      lineStyle: { width: 2, color: '#347f76' },
-      itemStyle: { color: '#347f76' },
-      areaStyle: { color: 'rgba(71, 155, 143, .36)' },
-      data: [{
-        value: [
-          radar.nitrogenFixation ?? 0,
-          radar.phosphateSolubilization ?? 0,
-          radar.iaa ?? 0,
-          radar.eps ?? 0,
-          radar.acc ?? 0
-        ],
-        name: 'Recommended SynCom'
-      }]
-    }]
-  })
-
-  const members = syncomMembers.value
-  const nodes = members.map((item, index) => ({
-    id: String(item.id),
-    name: (item.scientificName || item.number || '').split(' ')[0],
-    symbolSize: 38,
-    value: item.totalScore,
-    x: [110, 260, 390, 170, 330][index],
-    y: [85, 50, 130, 210, 225][index],
-    itemStyle: { color: nodeColors[index % nodeColors.length], borderColor: '#fff', borderWidth: 2 }
-  }))
-  const links = pairwise.value.map((p) => {
-    const relation = p.relation || (p.total >= 90
-      ? 'Synergism'
-      : p.total >= 75
-        ? 'Commensalism'
-        : p.total >= 60
-          ? 'Neutralism'
-          : p.total >= 40
-            ? 'Competition'
-            : 'Antagonism')
-
-    return {
-      source: String(p.strainAId),
-      target: String(p.strainBId),
-      value: p.total,
-      relation,
-      env: p.envScore,
-      comp: p.complementScore,
-      redun: p.redundancyScore,
-      lineStyle: {
-        ...interactionLineStyles[relation],
-        opacity: 0.9
-      }
+  if (selectedCommunity.value) {
+    const community = selectedCommunity.value
+    const max = metabolicResult.value.mipColorMax
+    if (networkEl.value) {
+      networkChart = echarts.init(networkEl.value)
+      networkChart.setOption(metabolicNetworkOptions(community, taxonomyColors.value, max))
     }
-  })
-
-  networkChart = echarts.init(networkEl.value)
-  networkChart.setOption({
-    tooltip: {
-      formatter: (params) => params.dataType === 'edge'
-        ? `${params.data.relation}<br/>Env ${params.data.env} · Comp ${params.data.comp} · Redundancy ${params.data.redun}<br/>Interaction score: ${params.data.value}`
-        : `${params.data.name}<br/>Total score: ${params.data.value}`
-    },
-    series: [{
-      type: 'graph',
-      layout: 'none',
-      roam: false,
-      draggable: false,
-      label: {
-        show: true,
-        position: 'bottom',
-        color: '#344a50',
-        fontSize: 11
-      },
-      edgeSymbol: ['none', 'none'],
-      emphasis: { focus: 'adjacency' },
-      data: nodes,
-      links
-    }]
-  })
+    if (mipHeatmapEl.value) {
+      mipHeatmapChart = echarts.init(mipHeatmapEl.value)
+      mipHeatmapChart.setOption(metabolicHeatmapOptions(community, 'mip', max, taxonomyColors.value))
+    }
+    if (mroHeatmapEl.value) {
+      mroHeatmapChart = echarts.init(mroHeatmapEl.value)
+      mroHeatmapChart.setOption(metabolicHeatmapOptions(community, 'mro', max, taxonomyColors.value))
+    }
+  } else if (networkEl.value) {
+    networkChart = echarts.init(networkEl.value)
+    networkChart.setOption({
+      tooltip: { formatter: params => params.dataType === 'edge'
+        ? `Bray-Curtis: ${formatObjective(params.data.bc)}<br/>Jaccard distance: ${formatObjective(params.data.jac)}`
+        : `Ci: ${formatObjective(params.data.value)}` },
+      series: [{ type: 'graph', layout: 'circular', roam: false,
+        label: { show: true, position: 'bottom' },
+        data: syncomMembers.value.map((item, index) => ({
+          id: String(item.id), name: item.number || String(item.id), value: item.closeness,
+          symbolSize: 35, itemStyle: { color: nodeColors[index % nodeColors.length] }
+        })),
+        links: pairwise.value.map(pair => ({
+          source: String(pair.strainAId), target: String(pair.strainBId),
+          bc: pair.brayCurtis, jac: pair.jaccardDistance,
+          lineStyle: { width: 1 + 4 * pair.brayCurtis, color: '#3c8d82' }
+        }))
+      }]
+    })
+  }
 }
 
 const generateSyncom = async () => {
@@ -528,6 +435,7 @@ const generateSyncom = async () => {
       salinity: salinity.value
     })
     if (res && res.code) {
+      selectedSolutionIndex.value = 0
       result.value = res.data
       hasGenerated.value = true
       await nextTick()
@@ -550,7 +458,8 @@ const generateSyncom = async () => {
 const resizeCharts = () => {
   radarChart?.resize()
   networkChart?.resize()
-  fitnessChart?.resize()
+  mipHeatmapChart?.resize()
+  mroHeatmapChart?.resize()
 }
 window.addEventListener('resize', resizeCharts)
 
@@ -564,7 +473,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeCharts)
   radarChart?.dispose()
   networkChart?.dispose()
-  fitnessChart?.dispose()
+  mipHeatmapChart?.dispose()
+  mroHeatmapChart?.dispose()
 })
 </script>
 
@@ -789,28 +699,28 @@ onBeforeUnmount(() => {
           <el-icon :class="{ spinning: generating }"><Setting /></el-icon>
           <span>{{ generating ? 'RUNNING GENETIC ALGORITHM...' : 'GENERATE SYNCOM' }}</span>
         </button>
-        <p>Top 20 by TOPSIS closeness · Genetic algorithm (P=80 · pC=0.8 · pM=0.1) · Five-member community</p>
+        <p>Top 20 by TOPSIS closeness · NSGA-II (P up to 80, pC=0.85, pM=0.05) · Five-member community</p>
       </div>
 
       <section v-if="hasGenerated" class="results-section">
         <div class="result-heading">
           <div>
             <p>RECOMMENDATION COMPLETE</p>
-            <h2>Recommended Synthetic Microbial Community</h2>
+            <h2>{{ finalCommunities.length ? 'Final Ranked Synthetic Communities' : 'Stage 2 Results · Metabolic Ranking Pending' }}</h2>
             <small>{{ locationLabel }} · mode {{ result.mode }}</small>
           </div>
           <div class="result-score">
-            <small>GA fitness</small>
-            <strong>{{ result.syncom?.fitness ?? '--' }}</strong>
-            <span>/ 100</span>
+            <small>{{ selectedCommunity ? 'Combined rank points' : 'Stage 2 only: minimum Ci' }}</small>
+            <strong>{{ formatObjective(selectedCommunity ? selectedCommunity.combinedScore : selectedSolution?.f1) }}</strong>
+            <span>{{ selectedCommunity ? `Both rankings: N = ${metabolicResult.rankedCount}` : 'Metabolic ranking not available' }}</span>
           </div>
         </div>
 
         <div class="metrics">
           <div><span>{{ result.totalStrains }}</span><small>Modeled strains</small></div>
           <div><span>{{ result.filteredStrains }}</span><small>Survive environment filter</small></div>
-          <div><span>{{ result.candidateSize }}</span><small>Candidate strains</small></div>
-          <div><span>{{ result.combinationsEvaluated?.toLocaleString() }}</span><small>Communities evaluated (P × generations)</small></div>
+          <div><span>{{ result.candidateSize }}</span><small>Top20 strains (before PGPR checks)</small></div>
+          <div><span>{{ result.combinationsEvaluated?.toLocaleString() }}</span><small>Unique communities evaluated</small></div>
         </div>
 
         <div class="ga-banner">
@@ -830,29 +740,73 @@ onBeforeUnmount(() => {
             <small>MUTATION pM</small>
             <strong>{{ result.mutationRate }}</strong>
           </div>
-          <div class="ga-item ga-status" :class="result.converged ? 'ok' : 'warn'">
-            <small>CONVERGENCE</small>
-            <strong>{{ result.converged ? 'CONVERGED' : 'MAX GEN REACHED' }}</strong>
+          <div class="ga-item ga-status">
+            <small>METHOD</small>
+            <strong>{{ result.optimizationStatus === 'EXACT_SMALL_POOL' ? 'EXACT ENUMERATION' : result.optimizationStatus === 'INSUFFICIENT_DATA' ? 'INSUFFICIENT DATA' : 'NSGA-II' }}</strong>
           </div>
         </div>
 
+        <div v-if="finalCommunities.length" class="pareto-panel">
+          <el-table :data="finalCommunities" border stripe highlight-current-row :current-row-key="selectedCommunity?.solution.key"
+            row-key="solution.key" @row-click="chooseCommunity" style="cursor: pointer" max-height="430">
+            <el-table-column prop="finalRank" label="Final rank" width="90" />
+            <el-table-column label="Members (number)" min-width="190"><template #default="{ row }">{{ row.solution.members.map(m => m.number).join(', ') }}</template></el-table-column>
+            <el-table-column prop="geneticRank" label="GA rank" width="85" />
+            <el-table-column label="MIP sum" width="100"><template #default="{ row }">{{ formatObjective(row.mipSum) }}</template></el-table-column>
+            <el-table-column label="MRO sum" width="100"><template #default="{ row }">{{ formatObjective(row.mroSum) }}</template></el-table-column>
+            <el-table-column prop="metabolicRank" label="Metabolic rank" width="120" />
+            <el-table-column prop="combinedScore" label="Combined points" width="135" />
+            <el-table-column label="Details" width="100"><template #default="{ row }"><el-button link type="primary" @click.stop="chooseCommunity(row)">View</el-button></template></el-table-column>
+          </el-table>
+
+        </div>
+        <div v-if="displayedSolutions.length" class="pareto-panel">
+          <h3>{{ finalCommunities.length ? 'Selected community details' : 'Stage 2 alternatives (not final recommendations)' }}</h3>
+
+          <div class="community-controls">
+          <el-select v-model="selectedSolutionIndex" @change="selectSolution" class="community-selector">
+            <el-option v-for="(solution, index) in displayedSolutions" :key="solution.key" :value="index"
+              :label="`Plan ${index + 1}: F1 ${formatObjective(solution.f1)} / F2 ${formatObjective(solution.f2)} / F3 ${formatObjective(solution.f3)}`" />
+          </el-select>
+            <el-popover v-if="selectedCommunity" trigger="click" placement="bottom-start" :width="480"
+              :popper-style="{ maxWidth: 'calc(100vw - 32px)' }">
+              <template #reference>
+                <el-button link type="primary">Notes &amp; Details</el-button>
+              </template>
+              <div class="community-notes">
+          <p v-if="selectedCommunity">Selected rank {{ selectedCommunity.finalRank }}:
+            genetic points {{ selectedCommunity.geneticRankPoints }} + metabolic points {{ selectedCommunity.metabolicRankPoints }}
+            = {{ selectedCommunity.combinedScore }}.
+            Metabolic inputs: MIP rank {{ selectedCommunity.mipRank }}; MRO rank {{ selectedCommunity.mroRank }}.</p>
+          <p v-if="selectedCommunity.missingPairCount">{{ selectedCommunity.missingPairCount }} / 10 pairs contain missing scores. Missing values count as 0 for ranking; missing MRO can improve the rank. White network lines and pale heatmap cells (0*) indicate missing data, not measured zeros.</p>
+          <p>Both heatmaps use the same genus-sorted order, with no clustering. Diagonals are not scored. MIP colors share one scale across all displayed communities; MRO uses 0-1.</p>
+              </div>
+            </el-popover>
+          </div>
+          <div class="metrics">
+            <div><span>{{ formatObjective(selectedSolution?.f1) }}</span><small>F1: minimum Ci</small></div>
+            <div><span>{{ formatObjective(selectedSolution?.f2) }}</span><small>F2: mean Bray-Curtis</small></div>
+            <div><span>{{ formatObjective(selectedSolution?.f3) }}</span><small>F3: mean Jaccard distance</small></div>
+            <div><span>{{ selectedCommunity?.geneticFront ?? '--' }}</span><small>Pareto layer in shared cohort</small></div>
+          </div>
+        </div>
         <div class="strain-table">
           <div class="table-head">
             <span>Strain ID</span>
             <span>Genus / Species</span>
             <span>Primary function</span>
-            <span>Total score</span>
-            <span>PGPR (NF·PS·IAA·EPS·ACC)</span>
+            <span>Ci</span>
+            <span>Normalized PGPR (0-1)</span>
           </div>
           <div v-for="item in syncomMembers" :key="item.id" class="table-row">
             <strong>{{ item.number }}</strong>
             <em>{{ item.scientificName }}</em>
-            <span>{{ dominantFunction(item.pgprDetail) }}</span>
-            <span class="score-cell"><i :style="{ width: `${item.totalScore}%` }"></i><b>{{ item.totalScore }}</b></span>
-            <span class="pgpr-summary">{{ pgprSummary(item.pgprDetail) }}</span>
+            <span>{{ dominantFunction(item.pgprNormalized) }}</span>
+            <span>{{ formatObjective(item.closeness) }}</span>
+            <span class="pgpr-summary">{{ pgprSummary(item.pgprNormalized) }}</span>
           </div>
           <div v-if="syncomMembers.length === 0" class="empty-result">
-            {{ result.candidateSize ? 'At least five eligible modeled strains are required to form a community.' : 'No modeled strains with valid growth data survived the environment filter.' }}
+            {{ result.optimizationMessage }}
           </div>
         </div>
 
@@ -890,19 +844,56 @@ onBeforeUnmount(() => {
           </el-table>
         </div>
 
-        <div class="visual-grid">
+        <el-alert v-if="selectedSolution && !selectedCommunity" type="warning" :closable="false" show-icon
+          title="MIP/MRO network and heatmaps are unavailable for this result"
+          :description="`${metabolicResult?.message || 'No third-stage result was returned. Restart the backend and generate a new result.'} The charts below show stage-two functional differences only. See the excluded-pair list above.`"
+          style="margin: 20px 0" />
+        <el-table v-if="pairwise.length" :data="pairwise" border size="small" style="margin: 20px 0">
+          <el-table-column prop="strainANumber" label="Strain A" />
+          <el-table-column prop="strainBNumber" label="Strain B" />
+          <el-table-column label="Bray-Curtis"><template #default="{ row }">{{ formatObjective(row.brayCurtis) }}</template></el-table-column>
+          <el-table-column label="Jaccard distance"><template #default="{ row }">{{ formatObjective(row.jaccardDistance) }}</template></el-table-column>
+        </el-table>
+        <section v-if="selectedCommunity" class="metabolic-details">
+          <div class="metrics">
+            <div><span>{{ selectedCommunity.edgeCount }} / 10</span><small>MIP-positive edges</small></div>
+            <div><span>{{ formatObjective(selectedCommunity.density) }}</span><small>Network density</small></div>
+            <div><span>{{ formatObjective(selectedCommunity.averageStrength) }}</span><small>Mean node strength</small></div>
+            <div><span>{{ formatObjective(selectedCommunity.mipSum) }}</span><small>Total edge weight</small></div>
+          </div>
+          <div class="taxonomy-legend"><span v-for="(color, genus) in taxonomyColors" :key="genus"><i :style="{ background: color }"></i>{{ genus }}</span></div>
+          <div class="heatmap-grid">
+            <div ref="mipHeatmapEl" class="metabolic-heatmap"></div>
+            <div ref="mroHeatmapEl" class="metabolic-heatmap"></div>
+          </div>
+
+
+          <el-table :data="selectedCommunity.nodes" border size="small">
+            <el-table-column prop="number" label="Strain number" />
+            <el-table-column prop="scientificName" label="Scientific name" />
+            <el-table-column label="Genus"><template #default="{ row }">{{ genusName(row) }}</template></el-table-column>
+            <el-table-column prop="strength" label="Node strength" sortable><template #default="{ row }">{{ formatObjective(row.strength) }}</template></el-table-column>
+          </el-table>
+          <el-table :data="selectedCommunity.pairs" border size="small" style="margin-top: 16px">
+            <el-table-column prop="numberA" label="Strain A (number)" />
+            <el-table-column prop="numberB" label="Strain B (number)" />
+            <el-table-column label="MIP"><template #default="{ row }">{{ row.mipMissing ? "0* (missing)" : formatObjective(row.mip) }}</template></el-table-column>
+            <el-table-column label="MRO"><template #default="{ row }">{{ row.mroMissing ? "0* (missing)" : formatObjective(row.mro) }}</template></el-table-column>
+          </el-table>
+        </section>
+        <div v-if="selectedSolution" class="visual-grid">
           <article class="visual-card">
             <div class="visual-title">
               <div class="mini-icon"><el-icon><DataAnalysis /></el-icon></div>
               <div>
                 <h3>Community Functional Traits</h3>
-                <p>Aggregated PGPR performance of the five recommended strains</p>
+                <p>Mean normalized PGPR of the selected five strains</p>
               </div>
             </div>
             <div ref="radarEl" class="chart"></div>
             <div class="chart-note">
               <el-icon><Check /></el-icon>
-              Balanced coverage across nitrogen fixation, phosphate solubilization, IAA, EPS and ACC.
+              Descriptive profile only; this chart is not a coverage objective or a predicted mixed-culture yield.
             </div>
           </article>
 
@@ -910,38 +901,16 @@ onBeforeUnmount(() => {
             <div class="visual-title">
               <div class="mini-icon"><el-icon><MagicStick /></el-icon></div>
               <div>
-                <h3>Microbial Interaction Network</h3>
+                <h3>{{ selectedCommunity ? 'MIP-weighted Metabolic Network' : 'Pairwise Functional Differences (Stage 2)' }}</h3>
                 <p>
-                  Pairwise relationships at pH {{ result.effectivePh ?? '—' }}
-                  and salt {{ result.effectiveSalinity ?? '—' }} % (w/v)
-                  (mode: {{ result.mode }})
+                  {{ selectedCommunity ? 'Stored database MIP/MRO values; score-specific medium metadata is not available.' : `Stage-two functional distances. Screening target: pH ${result.effectivePh ?? '—'}, salinity ${result.effectiveSalinity ?? '—'} % (w/v).` }}
                 </p>
               </div>
             </div>
             <div ref="networkEl" class="chart"></div>
-            <div class="network-legend">
-              <span><i class="synergy"></i>Synergism</span>
-              <span><i class="commensal"></i>Commensalism</span>
-              <span><i class="neutral"></i>Neutralism</span>
-              <span><i class="competitive"></i>Competition</span>
-              <span><i class="antagonistic"></i>Antagonism</span>
-            </div>
+            <p class="chart-note">{{ selectedCommunity ? 'Colored edges: MIP > 0; white edges: missing MIP or MRO; width: MIP; node size: strength; color: genus. Model-derived potential, not experimentally verified interactions.' : 'Thicker edges indicate larger Bray-Curtis distance, not verified synergy or competition.' }}</p>
           </article>
 
-          <article class="visual-card visual-card-wide">
-            <div class="visual-title">
-              <div class="mini-icon"><el-icon><TrendCharts /></el-icon></div>
-              <div>
-                <h3>Genetic Algorithm Convergence</h3>
-                <p>Fitness evolution over {{ result.generations }} generations (P=80, pC=0.8, pM=0.1)</p>
-              </div>
-            </div>
-            <div ref="fitnessEl" class="chart"></div>
-            <div class="chart-note">
-              <el-icon><Check /></el-icon>
-              Fitness = 0.4 × mean strain score + 0.6 × mean pairwise interaction score.
-            </div>
-          </article>
         </div>
 
         <div class="method-note">
@@ -949,13 +918,16 @@ onBeforeUnmount(() => {
           <div>
             <strong>How this recommendation was selected</strong>
             <p>
-              A genetic algorithm optimizes the SynCom: a population of {{ result.populationSize }} five-strain
-              communities evolves over {{ result.generations }} generations via selection (elite σ={{ result.parentCount }}),
-              crossover (pC={{ result.crossoverRate }}) and mutation (pM={{ result.mutationRate }}).
-              Fitness combines mean single-strain score (0.4) with pairwise interaction quality (0.6)
-              — environmental compatibility (40), functional complementarity (40) and low redundancy (20).
-              Mode: {{ result.mode }}.
-              Region: {{ locationLabel }} · Soil: {{ soilType || '—' }} · Crop: {{ crop || '—' }}
+              NSGA-II maximizes minimum Ci (F1), mean Bray-Curtis distance (F2), and mean generalized
+              Jaccard distance (F3). Selection uses Pareto rank and crowding distance, with two-point
+              crossover and one selected/unselected swap per mutation event. Every community contains five distinct strains.
+              Complete nonnegative PGPR data are required. Constant columns are omitted; two zero vectors have distance zero.
+              Pools with at most 80 combinations use exact enumeration. Larger pools run 500 generations.
+              The final survivor cohort is then evaluated using all ten database MIP/MRO pairs per community.
+              Missing scores count as zero in both rankings, which use the same N; invalid identities or scores are excluded.
+              MIP sum is ranked descending and MRO sum ascending; their rank points determine metabolic rank.
+              Genetic and metabolic rank points are added for the final ordering. Equal values share average ranks.
+              These are environmental and functional proxies, not survival probabilities or experimentally verified interactions.
             </p>
           </div>
         </div>
@@ -965,6 +937,21 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.community-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
+.community-selector { flex: 0 1 650px; min-width: 0; width: 100%; }
+.community-notes { line-height: 1.7; overflow-wrap: anywhere; }
+.community-notes p { margin: 0 0 12px; }
+.community-notes p:last-child { margin-bottom: 0; }
+
+.heatmap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.metabolic-heatmap { height: 430px; min-width: 0; }
+.taxonomy-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 18px 0; }
+.taxonomy-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.taxonomy-legend i { display: inline-block; width: 15px; height: 15px; }
+.metabolic-details { margin: 24px 0; padding: 18px; background: #fff; border: 1px solid #dce5e4; border-radius: 14px; }
+@media (max-width: 850px) { .heatmap-grid { grid-template-columns: 1fr; } }
+
+.pareto-panel { margin: 20px 0; padding: 18px; background: #f1f7f5; border-radius: 12px; line-height: 1.7; }
 .syncom-page {
   --ink: #20363b;
   --muted: #6c7b80;
@@ -1754,9 +1741,6 @@ onBeforeUnmount(() => {
   box-shadow: 0 8px 24px rgba(36, 61, 67, 0.055);
 }
 
-.visual-card-wide {
-  grid-column: 1 / -1;
-}
 
 .visual-title {
   display: flex;

@@ -7,6 +7,8 @@ import java.math.BigDecimal;
 /** SynCom inputs: region, soil, crop, pH and salinity. */
 @Data
 public class SynComRequest {
+    /** Optional reproducible NSGA-II seed. */
+    private Long randomSeed;
     /** 省份，如 福建（来自 soil_properties_info） */
     private String province;
     /** 城市，如 漳州（来自 soil_properties_info） */
