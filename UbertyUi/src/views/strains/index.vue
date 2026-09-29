@@ -122,7 +122,9 @@ const range = (min, max) => {
   return `${min} – ${max}`
 }
 
+let pageRequest = 0
 const queryPage = async () => {
+  const requestId = ++pageRequest
   loading.value = true
   try {
     const params = { page: pagination.page, pageSize: pagination.pageSize }
@@ -131,13 +133,30 @@ const queryPage = async () => {
       if (normalized) params[key] = normalized
     })
     const result = await queryPageApi(params)
+    if (requestId !== pageRequest) return
     if (result.code) {
       rows.value = result.data.rows
       pagination.total = result.data.total
+    } else {
+      ElMessage.error(result.msg || 'Failed to load this page. Please retry.')
     }
+  } catch (error) {
+    if (requestId === pageRequest) console.error('[strains] page request failed', error)
   } finally {
-    loading.value = false
+    if (requestId === pageRequest) loading.value = false
   }
+}
+
+// Apply the emitted value explicitly before requesting data; all pager controls
+// use the same path, including direct page entry and page-size changes.
+const onPageChange = page => {
+  pagination.page = page
+  queryPage()
+}
+const onPageSizeChange = size => {
+  pagination.pageSize = size
+  pagination.page = 1
+  queryPage()
 }
 
 const reset = () => {
@@ -259,8 +278,8 @@ watch(() => route.path, path => {
       :page-sizes="[10, 20, 50, 100]"
       :total="pagination.total"
       layout="total, sizes, prev, pager, next, jumper"
-      @size-change="pagination.page = 1; queryPage()"
-      @current-change="queryPage"
+      @size-change="onPageSizeChange"
+      @current-change="onPageChange"
     />
 
     <el-dialog v-model="dialogVisible" title="Strain details" width="760px">

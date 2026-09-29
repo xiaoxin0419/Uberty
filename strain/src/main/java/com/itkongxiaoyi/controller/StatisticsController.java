@@ -17,6 +17,12 @@ public class StatisticsController {
     @Autowired
     private StatisticsService statisticsService;
 
+    /** 作物与土壤统计原始记录，沿用统一Result结构；只读，不改数据库。 */
+    @GetMapping("/environment")
+    public Result getEnvironmentCatalog() {
+        return Result.success(statisticsService.getEnvironmentCatalog());
+    }
+
     @GetMapping
     public Result getStatistics() {
         Statistics stats = statisticsService.getStatistics();

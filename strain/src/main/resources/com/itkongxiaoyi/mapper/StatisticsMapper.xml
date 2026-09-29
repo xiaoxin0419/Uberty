@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
 <mapper namespace="com.itkongxiaoyi.mapper.StatisticsMapper">
+    <!-- 统计原始记录，不使用推荐页按名称筛选的候选池；空值保留供缺失统计。 -->
+    <select id="listCropRecords" resultMap="com.itkongxiaoyi.mapper.SynComMetaMapper.CropToleranceMap">
+        SELECT id, crop_name, scientific_name, crop_type, usage_purpose, salt_tolerance,
+               salinity_threshold_raw, salinity_threshold_min, salinity_threshold_max, drought_heat_tol
+        FROM crop_tolerance_info ORDER BY crop_name, id
+    </select>
+    <select id="listSoilRecords" resultMap="com.itkongxiaoyi.mapper.SynComMetaMapper.SoilPropertyMap">
+        SELECT id, region_code, province, city, soil_type_name, land_use, default_ph_range, ph_min, ph_max
+        FROM soil_properties_info ORDER BY province, city, soil_type_name, id
+    </select>
     <select id="countStrains" resultType="int">
         SELECT COUNT(*) FROM microbial_strains_pro
     </select>

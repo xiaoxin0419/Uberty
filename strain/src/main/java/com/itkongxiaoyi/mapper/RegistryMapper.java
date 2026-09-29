@@ -41,7 +41,7 @@ public interface RegistryMapper {
     @Select("SELECT COUNT(DISTINCT genus) FROM microbial_strains_pro WHERE genus IS NOT NULL AND genus != ''")
     int countGenusDistinct();
 
-    @Select("SELECT COALESCE(full_scientific_name, scientific_name, species) AS name, COUNT(*) AS value FROM microbial_strains_pro WHERE species IS NOT NULL AND species != '' GROUP BY full_scientific_name, scientific_name, species ORDER BY value DESC LIMIT 20")
+    @Select("SELECT species AS name, COUNT(*) AS value FROM microbial_strains_pro WHERE species IS NOT NULL AND species != '' GROUP BY species ORDER BY value DESC, species ASC LIMIT 20")
     List<TaxonomyItem> countBySpecies();
 
     @Select("SELECT COUNT(DISTINCT species) FROM microbial_strains_pro WHERE species IS NOT NULL AND species != ''")

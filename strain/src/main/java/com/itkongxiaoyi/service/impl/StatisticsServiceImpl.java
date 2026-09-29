@@ -13,6 +13,12 @@ public class StatisticsServiceImpl implements StatisticsService {
     private StatisticsMapper statisticsMapper;
 
     @Override
+    public com.itkongxiaoyi.entity.EnvironmentCatalog getEnvironmentCatalog() {
+        return new com.itkongxiaoyi.entity.EnvironmentCatalog(
+                statisticsMapper.listCropRecords(), statisticsMapper.listSoilRecords());
+    }
+
+    @Override
     public Statistics getStatistics() {
         Statistics stats = new Statistics();
         stats.setStrains(statisticsMapper.countStrains());
