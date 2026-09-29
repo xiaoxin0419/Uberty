@@ -67,72 +67,76 @@ const features = [
   {
     number: "01",
     icon: Coin,
-    title: "从菌株数据出发",
+    title: "Start with strain data",
     english: "Strain Data Center",
     description:
-      "汇集菌株记录、分类信息与环境元数据，通过检索与筛选，为微生物研究找到合适的起点。",
+      "Explore strain records, taxonomy, and environmental metadata. Search and filter the data to find a starting point for microbiome research.",
     to: "/strains",
-    link: "探索菌株数据",
+    link: "Explore strain data",
   },
   {
     number: "02",
     icon: Cpu,
-    title: "让菌群设计更有依据",
+    title: "Design with evidence",
     english: "SynCom Designer",
     description:
-      "结合地区、作物、土壤 pH 与盐度等条件，推荐候选合成微生物群落，辅助研究者比较菌株组合与兼容性。",
+      "Use location, crop, soil pH, and salinity to explore candidate synthetic microbial communities and compare strain combinations and compatibility.",
     to: "/syncom",
-    link: "开始菌群设计",
+    link: "Design a community",
   },
   {
     number: "03",
     icon: Connection,
-    title: "连接数据与研究",
+    title: "Connect data to research",
     english: "API Services",
     description:
-      "通过 API 服务连接菌株数据与研究工具，让数据查询与应用集成融入科研工作流程。",
+      "Connect strain data to research tools through API services, bringing data access and application integration into your research workflow.",
     to: "/restapi",
-    link: "了解 API 服务",
+    link: "Explore API services",
   },
 ];
 </script>
 
 <template>
-  <div class="introduction-page">
+  <div class="introduction-page" lang="en">
     <header class="page-header">
-      <router-link class="brand" to="/index" aria-label="Uberty 首页"
+      <router-link class="brand" to="/index" aria-label="Uberty home"
         ><img src="/favicon.png" alt="" />Uberty<span
-          >向丰收而生</span
+          >Growing toward abundance</span
         ></router-link
       >
       <router-link class="back-link" to="/index"
-        ><el-icon><ArrowLeft /></el-icon> 返回首页</router-link
+        ><el-icon><ArrowLeft /></el-icon> Back to home</router-link
       >
     </header>
     <section class="intro-hero" aria-labelledby="intro-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span></span> ABOUT UBERTY · 关于我们</p>
+        <p class="eyebrow"><span></span> ABOUT UBERTY</p>
         <h1 id="intro-title">
-          让每一份耕耘，<br />都更接近<span>丰收。</span>
+          Every effort.<br />A step toward <span>abundance.</span>
         </h1>
         <p class="hero-description">
-          从微小的生命，探索大地的潜力。<br />以微生物科学连接土壤、作物与人，<br />让田野里的期待，有更多实现的可能。
+          Discover the potential of the land through its smallest forms of life.
+          We connect soil, crops, and people through microbial science, working
+          toward a future of flourishing fields.
         </p>
         <div class="hero-actions">
           <router-link class="primary-link" to="/syncom"
-            >探索菌群设计 <el-icon><ArrowRight /></el-icon
+            >Explore SynCom <el-icon><ArrowRight /></el-icon
           ></router-link>
           <a class="text-link" href="#our-mission"
-            >了解我们的初心 <span aria-hidden="true">↗</span></a
+            >Our mission <span aria-hidden="true">↗</span></a
           >
         </div>
-        <div class="hero-note"><span></span>扎根科学 · 心系土地 · 向往丰收</div>
+        <div class="hero-note">
+          <span></span>Rooted in science. Inspired by the land.
+        </div>
       </div>
       <section
         v-if="photos.length"
         class="harvest-gallery"
-        aria-label="丰收影像"
-        aria-roledescription="轮播图"
+        aria-label="Harvest gallery"
+        aria-roledescription="carousel"
         tabindex="0"
         @mouseenter="hovered = true"
         @mouseleave="hovered = false"
@@ -149,19 +153,19 @@ const features = [
             :class="{ active: activeIndex === index }"
             :aria-hidden="activeIndex !== index"
             role="group"
-            aria-roledescription="幻灯片"
+            aria-roledescription="slide"
             :aria-label="`${index + 1} / ${photos.length}`"
           >
             <img
               :src="photo.src"
-              :alt="`丰收主题照片，第 ${index + 1} 张`"
+              :alt="`Harvest photograph ${index + 1}`"
               :loading="index === 0 ? 'eager' : 'lazy'"
             />
           </div>
-          <span class="photo-label">HARVEST STORIES / 丰收影像</span>
+          <span class="photo-label">HARVEST STORIES</span>
           <div class="photo-caption">
-            <span>我们向往的未来</span>
-            <p>丰收的喜悦，是最动人的答案。</p>
+            <span>THE FUTURE WE ENVISION</span>
+            <p>The joy of harvest. The reason we grow.</p>
           </div>
         </div>
         <div class="gallery-controls">
@@ -169,13 +173,13 @@ const features = [
             ><strong>{{ String(activeIndex + 1).padStart(2, "0") }}</strong> /
             {{ String(photos.length).padStart(2, "0") }}</span
           >
-          <div class="gallery-dots" aria-label="选择照片">
+          <div class="gallery-dots" aria-label="Choose a photograph">
             <button
               v-for="(photo, index) in photos"
               :key="photo.name"
               type="button"
               :class="{ selected: activeIndex === index }"
-              :aria-label="`查看第 ${index + 1} 张照片`"
+              :aria-label="`View photograph ${index + 1}`"
               :aria-current="activeIndex === index ? 'true' : undefined"
               @click="showPhoto(index)"
             >
@@ -187,21 +191,25 @@ const features = [
               v-if="!reducedMotion"
               class="pause-button"
               type="button"
-              :aria-label="paused ? '开启自动轮播' : '暂停自动轮播'"
+              :aria-label="
+                paused
+                  ? 'Start automatic slideshow'
+                  : 'Pause automatic slideshow'
+              "
               @click="paused = !paused"
             >
-              {{ paused ? "播放" : "暂停" }}
+              {{ paused ? "Play" : "Pause" }}
             </button>
             <button
               type="button"
-              aria-label="上一张照片"
+              aria-label="Previous photograph"
               @click="showPhoto(activeIndex - 1)"
             >
               <el-icon><ArrowLeft /></el-icon>
             </button>
             <button
               type="button"
-              aria-label="下一张照片"
+              aria-label="Next photograph"
               @click="showPhoto(activeIndex + 1)"
             >
               <el-icon><ArrowRight /></el-icon>
@@ -217,28 +225,37 @@ const features = [
     >
       <div>
         <p class="eyebrow">SMALL MICROBES, BIG POSSIBILITIES</p>
-        <h2 id="mission-title">看见微生物的力量，<br />回应土地的需要。</h2>
+        <h2 id="mission-title">
+          Microbial potential.<br />Real needs of the land.
+        </h2>
       </div>
       <div class="mission-copy">
         <p>
-          Uberty
-          是一个<strong>合成微生物群落智能推荐平台</strong>。我们将菌株数据、环境信息与菌群设计连接起来，帮助研究者探索适合不同作物与土壤条件的微生物组合。
+          Uberty is a
+          <strong
+            >Synthetic Microbiome Intelligent Recommendation Platform</strong
+          >. We bring together strain data, environmental information, and
+          community design to help researchers explore microbial combinations
+          for different crops and soil conditions.
         </p>
         <p>
-          从数据检索到候选群落推荐，从方案比较到后续实验，我们希望让农业微生物研究更有依据，让科研探索一步步走向田间。
+          From data discovery and candidate recommendations to comparison and
+          subsequent experiments, we aim to support informed agricultural
+          microbiome research and bring scientific exploration closer to the
+          field.
         </p>
         <router-link to="/statistics"
-          >查看数据统计 <el-icon><ArrowRight /></el-icon
+          >View statistics <el-icon><ArrowRight /></el-icon
         ></router-link>
       </div>
     </section>
     <section class="features-section" aria-labelledby="features-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">WHAT WE DO / 平台能力</p>
-          <h2 id="features-title">从一株微生物，到更多生长的可能</h2>
+          <p class="eyebrow">WHAT WE DO</p>
+          <h2 id="features-title">Small organisms. New possibilities.</h2>
         </div>
-        <span>让数据成为探索的起点</span>
+        <span>Let data lead to discovery</span>
       </div>
       <div class="feature-grid">
         <article
@@ -261,35 +278,47 @@ const features = [
     </section>
     <section class="vision-section" aria-labelledby="vision-title">
       <div class="vision-intro">
-        <p class="eyebrow">OUR VISION / 我们的愿景</p>
+        <p class="eyebrow">OUR VISION</p>
         <el-icon class="sun-icon"><Sunrise /></el-icon>
         <h2 id="vision-title">
-          愿每一片土地，孕育希望；<br />愿每一位耕耘者，收获喜悦。
+          Hope in every field.<br />Joy in every harvest.
         </h2>
         <p>
-          丰收，是我们出发的初心，也是持续探索的方向。<br />我们希望以科学的积累，让健康的土壤、茁壮的作物和农人的笑容，成为彼此相连的日常。
+          The promise of a harvest is why we began and what keeps us exploring.
+          Through steady scientific progress, we envision healthy soils,
+          thriving crops, and the smiles of farmers becoming part of everyday
+          life.
         </p>
       </div>
       <div class="vision-values">
         <div>
-          <span>01 / 土地</span>
-          <h3>让土壤更有生机</h3>
-          <p>探索有益微生物与土壤生态的联系，关注土地长久的生命力。</p>
+          <span>01 / SOIL</span>
+          <h3>Living soils</h3>
+          <p>
+            Explore the relationship between beneficial microbes and soil
+            ecosystems, with the long-term vitality of the land in mind.
+          </p>
         </div>
         <div>
-          <span>02 / 农业</span>
-          <h3>让生长更可持续</h3>
-          <p>为作物健康与资源高效利用寻找新的研究路径，助力可持续农业。</p>
+          <span>02 / AGRICULTURE</span>
+          <h3>Sustainable growth</h3>
+          <p>
+            Seek new research paths for crop health and efficient resource use,
+            contributing to more sustainable agriculture.
+          </p>
         </div>
         <div>
-          <span>03 / 人</span>
-          <h3>让耕耘更有希望</h3>
-          <p>以农人的期盼为牵引，让科研的价值在未来的田野中得到回应。</p>
+          <span>03 / PEOPLE</span>
+          <h3>Hope for every grower</h3>
+          <p>
+            Let the aspirations of farmers guide our work, so that the value of
+            research can one day be felt in their fields.
+          </p>
         </div>
       </div>
     </section>
     <footer class="page-footer">
-      <span>Uberty · 以微生之力，赴丰收之约</span
+      <span>Uberty · Small life. Abundant possibilities.</span
       ><span>Microbial intelligence. A flourishing future.</span>
     </footer>
   </div>
@@ -400,7 +429,7 @@ button:focus-visible,
 }
 h1 {
   margin: 0;
-  font-family: "Noto Serif SC", "Songti SC", SimSun, serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(34px, 3.5vw, 54px);
   font-weight: 600;
   line-height: 1.5;
@@ -527,7 +556,7 @@ h1 span {
 }
 .photo-caption p {
   margin: 10px 0 0;
-  font-family: "Songti SC", SimSun, serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(18px, 1.65vw, 25px);
 }
 .gallery-controls {
@@ -589,7 +618,7 @@ h1 span {
   background: #edf0e7;
 }
 .gallery-buttons .pause-button {
-  width: 40px;
+  width: 48px;
   border: 0;
   border-radius: 4px;
   font-size: 11px;
@@ -733,6 +762,7 @@ h3 {
 }
 .vision-intro {
   position: relative;
+  padding-right: 120px;
 }
 .vision-intro .eyebrow {
   color: #dbc48e;
@@ -747,7 +777,7 @@ h3 {
   opacity: 0.8;
 }
 .vision-intro h2 {
-  font-family: "Songti SC", SimSun, serif;
+  font-family: Georgia, "Times New Roman", serif;
   letter-spacing: 1px;
 }
 .vision-intro > p:last-child {
@@ -863,6 +893,9 @@ h3 {
   .vision-intro h2 {
     font-size: 23px;
   }
+  .vision-intro {
+    padding-right: 0;
+  }
   .sun-icon {
     display: none;
   }
@@ -896,7 +929,7 @@ h3 {
     width: 28px;
   }
   .gallery-buttons .pause-button {
-    width: 30px;
+    width: 44px;
   }
   .photo-caption {
     left: 16px;
