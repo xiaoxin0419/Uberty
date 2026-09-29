@@ -40,7 +40,6 @@ public class StrainApiController {
     }
 
     private void trim(StrainQueryParam param) {
-        param.setKeyword(trimValue(param.getKeyword()));
         param.setScientificName(trimValue(param.getScientificName()));
         param.setStrainNumber(trimValue(param.getStrainNumber()));
         param.setStrainId(trimValue(param.getStrainId()));

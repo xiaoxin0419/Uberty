@@ -48,13 +48,6 @@
                     </foreach>
                 </foreach>
             </if>
-            <if test="keyword != null and keyword != ''">
-                AND (
-                    number LIKE concat('%', #{keyword}, '%')
-                    OR strain_number LIKE concat('%', #{keyword}, '%')
-                    OR scientific_name LIKE concat('%', #{keyword}, '%')
-                )
-            </if>
             <if test="scientificName != null and scientificName != ''">
                 AND scientific_name LIKE concat('%', #{scientificName}, '%')
             </if>
