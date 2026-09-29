@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
+import { cropSalinityEstimate } from './salinityConversion.mjs'
 import { genusName, genusPalette, metabolicNetworkOptions, metabolicHeatmapOptions } from './metabolicCharts.mjs'
 import {
   ArrowDown,
@@ -26,7 +27,7 @@ const salinity = ref(null)
 const generating = ref(false)
 const hasGenerated = ref(false)
 const result = ref(null)
-const activePanels = ref(['location', 'soil', 'crop'])
+const activePanels = ref(['location', 'crop', 'soil'])
 const radarEl = ref()
 const networkEl = ref()
 const mipHeatmapEl = ref()
@@ -77,14 +78,12 @@ const displayedSolutions = computed(() => finalCommunities.value.length
   ? finalCommunities.value.map(c => c.solution) : (result.value?.paretoSolutions || []))
 const selectedSolution = computed(() => displayedSolutions.value[selectedSolutionIndex.value])
 const taxonomyColors = computed(() => genusPalette(finalCommunities.value))
-const chooseCommunity = async row => {
+const chooseCommunity = row => {
   selectedSolutionIndex.value = finalCommunities.value.findIndex(c => c.solution.key === row.solution.key)
-  await selectSolution()
 }
 const syncomMembers = computed(() => selectedSolution.value?.members || [])
 const pairwise = computed(() => selectedSolution.value?.pairwise || [])
 const formatObjective = value => value == null ? '--' : Number(value).toFixed(4)
-const selectSolution = async () => { await nextTick(); renderCharts() }
 
 
 const onProvinceChange = async () => {
@@ -133,10 +132,20 @@ const onSoilTypeChange = () => {
   }
 }
 
-// Crop thresholds are conductivity references, not soil concentrations.
+// Crop EC thresholds provide an editable scenario estimate, not a soil measurement.
+const cropEstimate = computed(() => cropSalinityEstimate(selectedCrop.value))
+const cropThresholdLabel = computed(() => cropEstimate.value?.label || selectedCrop.value?.salinityThresholdRaw || '--')
+const autoSalinity = ref(null)
+const isAutoSalinity = computed(() => autoSalinity.value != null && salinity.value === autoSalinity.value)
 const onCropChange = () => {
-  if (selectedCrop.value) {
-    ElMessage.info('Crop threshold is in dS/m for reference. Enter soil salinity separately in % (w/v).')
+  const estimate = cropEstimate.value
+  if (estimate) {
+    autoSalinity.value = estimate.percent
+    salinity.value = estimate.percent
+  } else {
+    if (isAutoSalinity.value) salinity.value = null
+    autoSalinity.value = null
+    if (selectedCrop.value) ElMessage.info('No numeric crop threshold available. Please enter soil salinity in % (w/v).')
   }
 }
 
@@ -181,11 +190,18 @@ const pgprSummary = (detail) => {
     .join(' · ')
 }
 
+// Clear both tracked instances and any surviving DOM-bound instance (e.g. after HMR).
+const disposeCharts = () => {
+  const charts = new Set([radarChart, networkChart, mipHeatmapChart, mroHeatmapChart])
+  for (const el of [radarEl.value, networkEl.value, mipHeatmapEl.value, mroHeatmapEl.value]) {
+    if (el) charts.add(echarts.getInstanceByDom(el))
+  }
+  for (const chart of charts) if (chart && !chart.isDisposed()) chart.dispose()
+  radarChart = networkChart = mipHeatmapChart = mroHeatmapChart = undefined
+}
+
 const renderCharts = () => {
-  radarChart?.dispose()
-  networkChart?.dispose()
-  mipHeatmapChart?.dispose()
-  mroHeatmapChart?.dispose()
+  disposeCharts()
   if (radarEl.value) {
     const means = selectedSolution.value?.meanFunctions || {}
     radarChart = echarts.init(radarEl.value)
@@ -234,6 +250,15 @@ const renderCharts = () => {
   }
 }
 
+// Vue tables and ECharts must follow the same reactive selection, including new
+// results at the same index, in-place data updates and recreated chart containers.
+watch(
+  [selectedSolution, selectedCommunity, taxonomyColors, () => metabolicResult.value?.mipColorMax,
+    radarEl, networkEl, mipHeatmapEl, mroHeatmapEl],
+  renderCharts,
+  { flush: 'post', deep: true }
+)
+
 const generateSyncom = async () => {
   // Both targets are required; salinity uses % (w/v).
   if (salinity.value === null || salinity.value === undefined || Number.isNaN(Number(salinity.value))) {
@@ -259,7 +284,6 @@ const generateSyncom = async () => {
       result.value = res.data
       hasGenerated.value = true
       await nextTick()
-      renderCharts()
       document.querySelector('.results-section')?.scrollIntoView({
         behavior: 'smooth',
         block: 'start'
@@ -289,10 +313,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeCharts)
-  radarChart?.dispose()
-  networkChart?.dispose()
-  mipHeatmapChart?.dispose()
-  mroHeatmapChart?.dispose()
+  disposeCharts()
 })
 </script>
 
@@ -345,9 +366,37 @@ onBeforeUnmount(() => {
           </div>
         </el-collapse-item>
 
-        <el-collapse-item name="soil">
+        <el-collapse-item name="crop">
           <template #title>
             <span class="step-number">02</span>
+            <span class="step-title">Select Crop</span>
+            <span class="step-summary">{{ crop || '—' }} · threshold {{ selectedCrop?.salinityThresholdRaw ?? '—' }} dS/m</span>
+          </template>
+          <div class="crop-row">
+            <label>
+              <span>Crop type</span>
+              <el-select v-model="crop" filterable @change="onCropChange">
+                <el-option
+                  v-for="item in cropOptions"
+                  :key="item.cropName"
+                  :label="item.cropName"
+                  :value="item.cropName"
+                />
+              </el-select>
+            </label>
+            <div class="threshold-card">
+              <small>CROP SALINITY THRESHOLD</small>
+              <strong>{{ cropThresholdLabel }} <span>dS/m</span></strong>
+              <p>{{ selectedCrop?.saltTolerance || 'Tolerance info unavailable.' }}</p>
+              <p class="conversion-note" v-if="cropEstimate">System estimate: {{ cropEstimate.percent.toFixed(4) }}% (w/v). {{ cropEstimate.isRange ? 'Uses the threshold range midpoint. ' : '' }}Auto-filled below; editable.</p>
+              <p class="conversion-note">Approximation: % (w/v) ≈ dS/m × 0.064 (FAO AquaCrop). Crop threshold is not measured soil salinity; composition and extraction method affect the estimate.</p>
+            </div>
+          </div>
+        </el-collapse-item>
+
+        <el-collapse-item name="soil">
+          <template #title>
+            <span class="step-number">03</span>
             <span class="step-title">Define Soil Environment</span>
             <span class="step-summary">{{ soilType || '—' }} · pH {{ regionPhRange }}</span>
           </template>
@@ -390,7 +439,9 @@ onBeforeUnmount(() => {
               <div class="parameter-head">
                 <div>
                   <strong>Soil salinity (% w/v) <span class="required-mark">*</span></strong>
-                  <small>Required; 1% (w/v) = 10 g/L. Crop dS/m is reference only.</small>
+                  <small>Input unit: % (w/v). System estimates from crop dS/m are editable; 1% (w/v) = 10 g/L.</small>
+                  <small v-if="cropEstimate">Crop threshold: {{ cropThresholdLabel }} dS/m. Estimate: {{ cropEstimate.percent.toFixed(4) }}% (w/v){{ cropEstimate.isRange ? ' (range midpoint)' : '' }}.</small>
+                  <small>{{ isAutoSalinity ? 'System-converted estimate; you can edit this value.' : 'Manual input; you can edit this value.' }}</small>
                 </div>
               </div>
               <div class="parameter-control">
@@ -398,40 +449,14 @@ onBeforeUnmount(() => {
                   v-model="salinity"
                   :min="0"
                   :max="100"
-                  :step="0.1"
-                  :precision="2"
-                  placeholder="No salinity"
+                  :step="0.01"
+                  :precision="4"
+                  placeholder="Enter % (w/v)"
                   controls-position="right"
                   style="width: 170px"
                 />
               </div>
               <div class="range-labels"><span>Low</span><span>Moderate</span><span>High</span></div>
-            </div>
-          </div>
-        </el-collapse-item>
-
-        <el-collapse-item name="crop">
-          <template #title>
-            <span class="step-number">03</span>
-            <span class="step-title">Select Crop</span>
-            <span class="step-summary">{{ crop || '—' }} · threshold {{ selectedCrop?.salinityThresholdRaw ?? '—' }} dS/m</span>
-          </template>
-          <div class="crop-row">
-            <label>
-              <span>Crop type</span>
-              <el-select v-model="crop" filterable @change="onCropChange">
-                <el-option
-                  v-for="item in cropOptions"
-                  :key="item.cropName"
-                  :label="item.cropName"
-                  :value="item.cropName"
-                />
-              </el-select>
-            </label>
-            <div class="threshold-card">
-              <small>CROP SALINITY THRESHOLD</small>
-              <strong>{{ selectedCrop?.salinityThresholdRaw ?? '--' }} <span>dS/m</span></strong>
-              <p>{{ selectedCrop?.saltTolerance || 'Tolerance info unavailable.' }}</p>
             </div>
           </div>
         </el-collapse-item>
@@ -507,7 +532,7 @@ onBeforeUnmount(() => {
           <h3>{{ finalCommunities.length ? 'Selected community details' : 'Stage 2 alternatives (not final recommendations)' }}</h3>
 
           <div class="community-controls">
-          <el-select v-model="selectedSolutionIndex" @change="selectSolution" class="community-selector">
+          <el-select v-model="selectedSolutionIndex" class="community-selector">
             <el-option v-for="(solution, index) in displayedSolutions" :key="solution.key" :value="index"
               :label="`Plan ${index + 1}: F1 ${formatObjective(solution.f1)} / F2 ${formatObjective(solution.f2)} / F3 ${formatObjective(solution.f3)}`" />
           </el-select>
@@ -597,7 +622,7 @@ onBeforeUnmount(() => {
           <el-table-column label="Bray-Curtis"><template #default="{ row }">{{ formatObjective(row.brayCurtis) }}</template></el-table-column>
           <el-table-column label="Jaccard distance"><template #default="{ row }">{{ formatObjective(row.jaccardDistance) }}</template></el-table-column>
         </el-table>
-        <section v-if="selectedCommunity" class="metabolic-details">
+        <section v-if="selectedCommunity" :key="selectedCommunity.solution.key" class="metabolic-details">
           <div class="metrics">
             <div><span>{{ selectedCommunity.edgeCount }} / 10</span><small>MIP-positive edges</small></div>
             <div><span>{{ formatObjective(selectedCommunity.density) }}</span><small>Network density</small></div>
@@ -1010,7 +1035,8 @@ onBeforeUnmount(() => {
 }
 
 .threshold-card strong {
-  grid-row: span 2;
+  grid-column: 2;
+  grid-row: 1 / span 2;
   font-size: 26px;
   color: #32776e;
 }
@@ -1018,6 +1044,8 @@ onBeforeUnmount(() => {
 .threshold-card strong span {
   font-size: 11px;
 }
+
+.threshold-card .conversion-note { grid-column: 1 / -1; }
 
 .threshold-card p {
   margin: 5px 0 0;

@@ -69,3 +69,30 @@ test('missing metrics have white edges and pale zero-labelled cells while known 
   const allMissing = { ...missing, pairs: missing.pairs.map(p => ({ ...p, mip: 0, mipMissing: true })) }
   assert.equal(metabolicNetworkOptions(allMissing, palette, 7).series[0].links.length, 1)
 })
+
+test('replacing a scored community with an all-missing community clears old axes and values', () => {
+  const empty = {
+    nodes: ['696', '382', '688', '1133', '1423'].map(number => ({ number, genus: 'Other', strength: 0 })),
+    pairs: [], mipMatrix: Array.from({ length: 5 }, () => Array(5).fill(null)),
+    mroMatrix: Array.from({ length: 5 }, () => Array(5).fill(null))
+  }
+  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) empty.pairs.push({
+    numberA: empty.nodes[i].number, numberB: empty.nodes[j].number,
+    mip: 0, mro: 0, mipMissing: true, mroMissing: true
+  })
+  for (const metric of ['mip', 'mro']) {
+    const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 550, height: 430 })
+    try {
+      chart.setOption(metabolicHeatmapOptions(community, metric, 7, genusPalette([community])))
+      chart.setOption(metabolicHeatmapOptions(empty, metric, 7, genusPalette([empty])), { notMerge: true })
+      const option = chart.getOption()
+      assert.deepEqual(option.xAxis[0].data, empty.nodes.map(n => n.number))
+      assert.equal(option.series[0].data.length, 0)
+      assert.equal(option.series[4].data.length, 20)
+      const svg = chart.renderToSVGString()
+      assert.doesNotMatch(svg, /9007199254740993/)
+      assert.match(svg, /1133/)
+      assert.match(svg, /0\*/)
+    } finally { chart.dispose() }
+  }
+})
