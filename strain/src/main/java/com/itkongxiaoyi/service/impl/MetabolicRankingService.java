@@ -121,11 +121,11 @@ public class MetabolicRankingService {
             c.setMetabolicRankPoints(n + 1 - c.getMetabolicRank());
             c.setCombinedScore(c.getGeneticRankPoints() + c.getMetabolicRankPoints());
         }
-        assignRanks(eligibleCommunities, Comparator.comparingDouble(Community::getCombinedScore).reversed(), Community::setFinalRank);
         eligibleCommunities.sort(Comparator.comparingDouble(Community::getCombinedScore).reversed()
                 .thenComparingDouble(Community::getMetabolicRank).thenComparing(genetic)
                 .thenComparing(c -> c.getSolution().getKey()));
-        // 3.6 排完全部N个后才取Top20；同分保留并列名次，列表另做稳定排序。
+        for (int i = 0; i < n; i++) eligibleCommunities.get(i).setFinalRank(i + 1);
+        // 3.6 排完全部N个并赋予连续整数名次后，才取Top20。
         output.setTopCommunities(new ArrayList<>(eligibleCommunities.subList(0, Math.min(20, n))));
         output.setMipColorMax(Math.max(1, output.getTopCommunities().stream().flatMap(c -> c.getPairs().stream())
                 .mapToDouble(Pair::getMip).max().orElse(1)));

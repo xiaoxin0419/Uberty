@@ -76,13 +76,15 @@ class MetabolicRankingServiceTest {
     }
 
     @Test
-    void zeroScoresAreValidAndEqualScoresReceiveAverageRanks() {
+    void equalScoresKeepAverageScoringRanksButReceiveSequentialFinalRanks() {
         ParetoSolution a=solution(.8,1,2,3,4,5),b=solution(.8,6,7,8,9,10);
         List<StrainPairMetabolicScore> rows=new ArrayList<>(pairs(a,0,0)); rows.addAll(pairs(b,0,0));
         when(mapper.findWithinNumbers(anyList())).thenReturn(rows);
-        var result=service.rank(List.of(a,b)); assertEquals(2,result.getRankedCount());
+        var result=service.rank(List.of(b,a)); assertEquals(2,result.getRankedCount());
+        assertEquals(List.of(a.getKey(),b.getKey()),result.getTopCommunities().stream().map(v->v.getSolution().getKey()).toList());
+        assertEquals(List.of(1,2),result.getTopCommunities().stream().map(MetabolicRankingResult.Community::getFinalRank).toList());
         for(var c:result.getTopCommunities()) {
-            assertEquals(1.5,c.getGeneticRank()); assertEquals(1.5,c.getMetabolicRank()); assertEquals(1.5,c.getFinalRank());
+            assertEquals(1.5,c.getGeneticRank()); assertEquals(1.5,c.getMetabolicRank());
             assertEquals(3,c.getCombinedScore()); assertEquals(0,c.getEdgeCount());
         }
     }
@@ -126,6 +128,8 @@ class MetabolicRankingServiceTest {
         }
         when(mapper.findWithinNumbers(anyList())).thenReturn(rows);
         var result=service.rank(solutions); assertEquals(21,result.getRankedCount()); assertEquals(20,result.getTopCommunities().size());
+        assertEquals(java.util.stream.IntStream.rangeClosed(1,20).boxed().toList(),
+                result.getTopCommunities().stream().map(MetabolicRankingResult.Community::getFinalRank).toList());
         assertEquals(21,result.getTopCommunities().get(0).getGeneticRankPoints());
         assertEquals(11,result.getTopCommunities().get(0).getMetabolicRankPoints());
     }

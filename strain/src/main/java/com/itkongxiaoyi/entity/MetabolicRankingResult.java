@@ -39,7 +39,7 @@ public class MetabolicRankingResult {
         private double metabolicRankPoints;
         /** 最终排序依据：(N+1-GA名次)+(N+1-代谢名次)，降序。 */
         private double combinedScore;
-        private double finalRank;
+        private int finalRank;
         private double mipSum;
         private double mroSum;
         private int edgeCount;

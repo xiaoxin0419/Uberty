@@ -616,12 +616,6 @@ onBeforeUnmount(() => {
           title="MIP/MRO network and heatmaps are unavailable for this result"
           :description="`${metabolicResult?.message || 'No third-stage result was returned. Restart the backend and generate a new result.'} The charts below show stage-two functional differences only. See the excluded-pair list above.`"
           style="margin: 20px 0" />
-        <el-table v-if="pairwise.length" :data="pairwise" border size="small" style="margin: 20px 0">
-          <el-table-column prop="strainANumber" label="Strain A" />
-          <el-table-column prop="strainBNumber" label="Strain B" />
-          <el-table-column label="Bray-Curtis"><template #default="{ row }">{{ formatObjective(row.brayCurtis) }}</template></el-table-column>
-          <el-table-column label="Jaccard distance"><template #default="{ row }">{{ formatObjective(row.jaccardDistance) }}</template></el-table-column>
-        </el-table>
         <section v-if="selectedCommunity" :key="selectedCommunity.solution.key" class="metabolic-details">
           <div class="metrics">
             <div><span>{{ selectedCommunity.edgeCount }} / 10</span><small>MIP-positive edges</small></div>
@@ -641,12 +635,6 @@ onBeforeUnmount(() => {
             <el-table-column prop="scientificName" label="Scientific name" />
             <el-table-column label="Genus"><template #default="{ row }">{{ genusName(row) }}</template></el-table-column>
             <el-table-column prop="strength" label="Node strength" sortable><template #default="{ row }">{{ formatObjective(row.strength) }}</template></el-table-column>
-          </el-table>
-          <el-table :data="selectedCommunity.pairs" border size="small" style="margin-top: 16px">
-            <el-table-column prop="numberA" label="Strain A (number)" />
-            <el-table-column prop="numberB" label="Strain B (number)" />
-            <el-table-column label="MIP"><template #default="{ row }">{{ row.mipMissing ? "0* (missing)" : formatObjective(row.mip) }}</template></el-table-column>
-            <el-table-column label="MRO"><template #default="{ row }">{{ row.mroMissing ? "0* (missing)" : formatObjective(row.mro) }}</template></el-table-column>
           </el-table>
         </section>
         <div v-if="selectedSolution" class="visual-grid">
@@ -694,7 +682,9 @@ onBeforeUnmount(() => {
               The final survivor cohort is then evaluated using all ten database MIP/MRO pairs per community.
               Missing scores count as zero in both rankings, which use the same N; invalid identities or scores are excluded.
               MIP sum is ranked descending and MRO sum ascending; their rank points determine metabolic rank.
-              Genetic and metabolic rank points are added for the final ordering. Equal values share average ranks.
+              Genetic and metabolic scoring ranks use average ranks for ties; their rank points are added for the final ordering.
+              Final ranks are consecutive integers from 1 to N. Equal total points are ordered by metabolic rank,
+              then genetic order, then community key.
               These are environmental and functional proxies, not survival probabilities or experimentally verified interactions.
             </p>
           </div>

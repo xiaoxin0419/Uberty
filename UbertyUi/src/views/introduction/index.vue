@@ -4,14 +4,7 @@ export default { name: "IntroductionPage" };
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Coin,
-  Connection,
-  Cpu,
-  Sunrise,
-} from "@element-plus/icons-vue";
+import { ArrowLeft, ArrowRight } from "@element-plus/icons-vue";
 
 const imageFiles = import.meta.glob("/src/assets/image/image*.jpg", {
   eager: true,
@@ -63,38 +56,6 @@ onBeforeUnmount(() => {
   motionQuery?.removeEventListener("change", updateMotion);
   document.removeEventListener("visibilitychange", updateVisibility);
 });
-const features = [
-  {
-    number: "01",
-    icon: Coin,
-    title: "Start with strain data",
-    english: "Strain Data Center",
-    description:
-      "Explore strain records, taxonomy, and environmental metadata. Search and filter the data to find a starting point for microbiome research.",
-    to: "/strains",
-    link: "Explore strain data",
-  },
-  {
-    number: "02",
-    icon: Cpu,
-    title: "Design with evidence",
-    english: "SynCom Designer",
-    description:
-      "Use location, crop, soil pH, and salinity to explore candidate synthetic microbial communities and compare strain combinations and compatibility.",
-    to: "/syncom",
-    link: "Design a community",
-  },
-  {
-    number: "03",
-    icon: Connection,
-    title: "Connect data to research",
-    english: "API Services",
-    description:
-      "Connect strain data to research tools through API services, bringing data access and application integration into your research workflow.",
-    to: "/restapi",
-    link: "Explore API services",
-  },
-];
 </script>
 
 <template>
@@ -104,9 +65,6 @@ const features = [
         ><img src="/favicon.png" alt="" />Uberty<span
           >Growing toward abundance</span
         ></router-link
-      >
-      <router-link class="back-link" to="/index"
-        ><el-icon><ArrowLeft /></el-icon> Back to home</router-link
       >
     </header>
     <section class="intro-hero" aria-labelledby="intro-title">
@@ -124,9 +82,6 @@ const features = [
           <router-link class="primary-link" to="/syncom"
             >Explore SynCom <el-icon><ArrowRight /></el-icon
           ></router-link>
-          <a class="text-link" href="#our-mission"
-            >Our mission <span aria-hidden="true">↗</span></a
-          >
         </div>
         <div class="hero-note">
           <span></span>Rooted in science. Inspired by the land.
@@ -224,95 +179,27 @@ const features = [
       aria-labelledby="mission-title"
     >
       <div>
-        <p class="eyebrow">SMALL MICROBES, BIG POSSIBILITIES</p>
+        <p class="eyebrow">WHAT WE DO</p>
         <h2 id="mission-title">
           Microbial potential.<br />Real needs of the land.
         </h2>
       </div>
       <div class="mission-copy">
         <p>
-          Uberty is a
-          <strong
-            >Synthetic Microbiome Intelligent Recommendation Platform</strong
-          >. We bring together strain data, environmental information, and
-          community design to help researchers explore microbial combinations
-          for different crops and soil conditions.
+          Uberty brings together
+          <strong>strain data, soil conditions, and community design</strong> to
+          help researchers explore microbial combinations for different crops
+          and environments. We compare environmental suitability, functional
+          differences, and metabolic potential to identify promising communities
+          for further experiments and agricultural research.
         </p>
-        <p>
-          From data discovery and candidate recommendations to comparison and
-          subsequent experiments, we aim to support informed agricultural
-          microbiome research and bring scientific exploration closer to the
-          field.
-        </p>
-        <router-link to="/statistics"
-          >View statistics <el-icon><ArrowRight /></el-icon
-        ></router-link>
-      </div>
-    </section>
-    <section class="features-section" aria-labelledby="features-title">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">WHAT WE DO</p>
-          <h2 id="features-title">Small organisms. New possibilities.</h2>
-        </div>
-        <span>Let data lead to discovery</span>
-      </div>
-      <div class="feature-grid">
-        <article
-          v-for="feature in features"
-          :key="feature.number"
-          class="feature-card"
-        >
-          <div class="feature-top">
-            <el-icon><component :is="feature.icon" /></el-icon
-            ><span>{{ feature.number }}</span>
-          </div>
-          <p class="feature-english">{{ feature.english }}</p>
-          <h3>{{ feature.title }}</h3>
-          <p class="feature-description">{{ feature.description }}</p>
-          <router-link :to="feature.to"
-            >{{ feature.link }} <el-icon><ArrowRight /></el-icon
-          ></router-link>
-        </article>
-      </div>
-    </section>
-    <section class="vision-section" aria-labelledby="vision-title">
-      <div class="vision-intro">
-        <p class="eyebrow">OUR VISION</p>
-        <el-icon class="sun-icon"><Sunrise /></el-icon>
-        <h2 id="vision-title">
-          Hope in every field.<br />Joy in every harvest.
-        </h2>
-        <p>
-          The promise of a harvest is why we began and what keeps us exploring.
-          Through steady scientific progress, we envision healthy soils,
-          thriving crops, and the smiles of farmers becoming part of everyday
-          life.
-        </p>
-      </div>
-      <div class="vision-values">
-        <div>
-          <span>01 / SOIL</span>
-          <h3>Living soils</h3>
+        <div class="mission-outlook">
+          <h3>Hope in every field.<br />Joy in every harvest.</h3>
           <p>
-            Explore the relationship between beneficial microbes and soil
-            ecosystems, with the long-term vitality of the land in mind.
-          </p>
-        </div>
-        <div>
-          <span>02 / AGRICULTURE</span>
-          <h3>Sustainable growth</h3>
-          <p>
-            Seek new research paths for crop health and efficient resource use,
-            contributing to more sustainable agriculture.
-          </p>
-        </div>
-        <div>
-          <span>03 / PEOPLE</span>
-          <h3>Hope for every grower</h3>
-          <p>
-            Let the aspirations of farmers guide our work, so that the value of
-            research can one day be felt in their fields.
+            The promise of a harvest is why we began and what keeps us exploring.
+            Through steady scientific progress, we envision healthy soils,
+            thriving crops, and the smiles of farmers becoming part of everyday
+            life.
           </p>
         </div>
       </div>
@@ -359,8 +246,6 @@ button:focus-visible,
 .page-header,
 .intro-hero,
 .mission-section,
-.features-section,
-.vision-section,
 .page-footer {
   max-width: 1320px;
   margin: 0 auto;
@@ -394,16 +279,9 @@ button:focus-visible,
   letter-spacing: 2px;
   color: var(--muted);
 }
-.back-link {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-  color: var(--muted);
-}
 .intro-hero {
   display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: clamp(28px, 4vw, 68px);
   align-items: center;
   padding: 66px 0 62px;
@@ -464,11 +342,6 @@ h1 span {
 .primary-link:hover {
   background: #356b51;
 }
-.text-link {
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-}
 .hero-note {
   display: flex;
   align-items: center;
@@ -494,7 +367,7 @@ h1 span {
 }
 .photo-stage {
   position: relative;
-  height: clamp(320px, 32vw, 440px);
+  height: clamp(380px, 38vw, 540px);
   overflow: hidden;
   border-radius: 8px;
   background: #e1e4d6;
@@ -626,6 +499,7 @@ h1 span {
 .mission-section {
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
+  align-items: center;
   gap: clamp(28px, 4vw, 68px);
   padding: 48px 0;
   border-top: 1px solid #244f3d20;
@@ -642,7 +516,7 @@ h2 {
   margin-bottom: 12px;
 }
 .mission-copy p {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 14px;
   color: var(--muted);
   line-height: 1.95;
@@ -651,163 +525,18 @@ h2 {
   color: var(--green);
   font-weight: 600;
 }
-.mission-copy a,
-.feature-card a {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 13px;
-  font-weight: 600;
+.mission-outlook {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid #244f3d20;
 }
-.mission-copy a {
-  margin-top: 8px;
-}
-.features-section {
-  padding: 60px 0;
-}
-.section-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 28px;
-}
-.section-heading .eyebrow {
-  margin-bottom: 12px;
-}
-.section-heading > span {
-  color: var(--muted);
-  font-size: 12px;
-  padding-bottom: 10px;
-}
-.feature-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-.feature-card {
-  display: flex;
-  flex-direction: column;
-  background: #fffef9;
-  border: 1px solid #e5e6db;
-  border-radius: 10px;
-  padding: 28px;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-.feature-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 30px #244f3d0a;
-}
-.feature-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.feature-top .el-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: #edf1e7;
-  color: #51734c;
-  font-size: 23px;
-}
-.feature-top > span {
-  font-family: Georgia, serif;
-  font-size: 30px;
-  color: #cbd1c1;
-}
-.feature-english {
-  margin: 26px 0 8px;
-  color: #83907a;
-  font-size: 10px;
-  letter-spacing: 1.7px;
-  text-transform: uppercase;
-}
-h3 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 550;
-}
-.feature-description {
-  color: var(--muted);
-  line-height: 1.9;
-  font-size: 13px;
-  margin: 14px 0 24px;
-}
-.feature-card a {
-  margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid #e9ece1;
-  justify-content: space-between;
-}
-.vision-section {
-  position: relative;
-  overflow: hidden;
-  background: #244b3b;
-  color: #f5f3e6;
-  padding: 46px 46px 36px;
-  border-radius: 14px;
-}
-.vision-section::before {
-  content: "";
-  position: absolute;
-  width: 440px;
-  height: 440px;
-  top: -200px;
-  right: -100px;
-  border: 1px solid #ffffff12;
-  border-radius: 50%;
-  box-shadow: 0 0 0 55px #ffffff04, 0 0 0 110px #ffffff03;
-  pointer-events: none;
-}
-.vision-intro {
-  position: relative;
-  padding-right: 120px;
-}
-.vision-intro .eyebrow {
-  color: #dbc48e;
-  margin-bottom: 18px;
-}
-.sun-icon {
-  position: absolute;
-  right: 0;
-  top: 34px;
-  color: #d6c492;
-  font-size: 88px;
-  opacity: 0.8;
-}
-.vision-intro h2 {
+.mission-outlook h3 {
+  margin: 0 0 14px;
+  color: var(--green);
   font-family: Georgia, "Times New Roman", serif;
-  letter-spacing: 1px;
-}
-.vision-intro > p:last-child {
-  color: #c6d3c4;
-  font-size: 13px;
-  line-height: 1.95;
-  margin: 20px 0 30px;
-  max-width: 760px;
-}
-.vision-values {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border-top: 1px solid #ffffff26;
-  padding-top: 26px;
-  gap: 34px;
-}
-.vision-values span {
-  color: #c5b886;
-  font-size: 10px;
-  letter-spacing: 2px;
-}
-.vision-values h3 {
-  font-size: 17px;
-  margin-top: 12px;
-}
-.vision-values p {
-  color: #c6d3c4;
-  font-size: 12px;
-  line-height: 1.9;
-  margin-bottom: 0;
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 550;
+  line-height: 1.5;
 }
 .page-footer {
   display: flex;
@@ -833,12 +562,6 @@ h3 {
   }
   .hero-actions {
     gap: 16px;
-  }
-  .feature-card {
-    padding: 22px;
-  }
-  .section-heading > span {
-    display: none;
   }
 }
 @media (max-width: 760px) {
@@ -873,35 +596,6 @@ h3 {
     grid-template-columns: 1fr;
     gap: 20px;
     padding: 32px 0;
-  }
-  .features-section {
-    padding: 36px 0;
-  }
-  .feature-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .feature-card {
-    padding: 24px;
-  }
-  .feature-english {
-    margin-top: 18px;
-  }
-  .vision-section {
-    padding: 28px 24px;
-  }
-  .vision-intro h2 {
-    font-size: 23px;
-  }
-  .vision-intro {
-    padding-right: 0;
-  }
-  .sun-icon {
-    display: none;
-  }
-  .vision-values {
-    grid-template-columns: 1fr;
-    gap: 24px;
   }
   .page-footer {
     flex-direction: column;
@@ -940,9 +634,6 @@ h3 {
   *::before,
   *::after {
     transition: none !important;
-  }
-  .feature-card:hover {
-    transform: none;
   }
 }
 </style>
