@@ -3,10 +3,33 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowDown, ArrowUp, Search, RefreshRight, Filter } from '@element-plus/icons-vue'
-import { isolationSourceOptionsApi, queryPageApi } from '@/api/strain'
+import { exportStrainsApi, isolationSourceOptionsApi, queryPageApi } from '@/api/strain'
 import { hasDetailValue } from './detailValue'
 
 const route = useRoute()
+const exporting = ref(false)
+const exportExcel = async () => {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const blob = await exportStrainsApi(getFilterParams())
+    if (!blob.size || !blob.type.includes('spreadsheetml')) {
+      throw new Error('The server did not return an Excel file')
+    }
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'uberty-strains.xlsx'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch {
+    ElMessage.error('Excel export failed. Please try again or check the backend service.')
+  } finally {
+    exporting.value = false
+  }
+}
 const loading = ref(false)
 const showAdvanced = ref(false)
 const dialogVisible = ref(false)
@@ -28,6 +51,13 @@ const filters = reactive({
   isolationSourceLevel2: '',
   isolationSourceLevel3: ''
 })
+
+// Search and export share the same normalized criteria; pagination is separate.
+const getFilterParams = () => Object.fromEntries(
+  Object.entries(filters)
+    .map(([key, value]) => [key, value.trim()])
+    .filter(([, value]) => value)
+)
 
 const advancedFields = [
   ['domain', 'Domain'],
@@ -127,11 +157,7 @@ const queryPage = async () => {
   const requestId = ++pageRequest
   loading.value = true
   try {
-    const params = { page: pagination.page, pageSize: pagination.pageSize }
-    Object.entries(filters).forEach(([key, value]) => {
-      const normalized = value.trim()
-      if (normalized) params[key] = normalized
-    })
+    const params = { ...getFilterParams(), page: pagination.page, pageSize: pagination.pageSize }
     const result = await queryPageApi(params)
     if (requestId !== pageRequest) return
     if (result.code) {
@@ -195,7 +221,7 @@ watch(() => route.path, path => {
         <el-button :class="{ 'filter-toggle-active': showAdvanced }" :icon="showAdvanced ? ArrowUp : ArrowDown" :aria-expanded="showAdvanced" aria-controls="advanced-filters" @click="showAdvanced = !showAdvanced">
           {{ showAdvanced ? 'Hide advanced filters' : 'Advanced filters' }}
         </el-button>
-        <el-button tag="a" type="success" href="/api/strain/export">Export Excel</el-button>
+        <el-button type="success" :loading="exporting" @click="exportExcel">Export Excel</el-button>
       </div>
     </div>
 
@@ -210,7 +236,7 @@ watch(() => route.path, path => {
           <el-input v-model="filters.strainNumber" placeholder="Enter a strain number" clearable />
         </el-form-item>
         <el-form-item label="Strain ID">
-          <el-input v-model="filters.strainId" placeholder="Enter a strain ID" clearable />
+          <el-input v-model="filters.strainId" placeholder="Enter an exact strain ID" clearable />
         </el-form-item>
         </div>
         <el-collapse-transition>

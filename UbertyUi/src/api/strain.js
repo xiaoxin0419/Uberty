@@ -9,3 +9,6 @@ export const queryPageApi = (params) => {
 /** Bidirectional source options and unique-strain completion. */
 export const isolationSourceOptionsApi = (params = {}) =>
   request.get('/api/strain/isolation-sources', { params })
+
+export const exportStrainsApi = (params = {}) =>
+  request.get('/api/strain/export', { params, responseType: 'blob' })

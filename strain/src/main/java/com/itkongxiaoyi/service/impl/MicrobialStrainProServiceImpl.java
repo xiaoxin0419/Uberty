@@ -1,6 +1,8 @@
 package com.itkongxiaoyi.service.impl;
 
 import com.itkongxiaoyi.entity.MicrobialStrainPro;
+import com.itkongxiaoyi.entity.StrainQueryParam;
+import com.itkongxiaoyi.mapper.StrainMapper;
 import com.itkongxiaoyi.mapper.MicrobialStrainProMapper;
 import com.itkongxiaoyi.service.MicrobialStrainProService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -47,6 +49,8 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
 
     @Autowired
     private MicrobialStrainProMapper microbialStrainProMapper;
+    @Autowired
+    private StrainMapper strainMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -103,8 +107,9 @@ public class MicrobialStrainProServiceImpl implements MicrobialStrainProService 
     }
 
     @Override
-    public void exportExcel(HttpServletResponse response) {
-        List<MicrobialStrainPro> strains = microbialStrainProMapper.findAll();
+    public void exportExcel(HttpServletResponse response, StrainQueryParam param) {
+        // Reuse the search WHERE clauses, without starting PageHelper pagination.
+        List<MicrobialStrainPro> strains = strainMapper.list(param);
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("菌株信息");
             CellStyle headerStyle = createHeaderStyle(workbook);

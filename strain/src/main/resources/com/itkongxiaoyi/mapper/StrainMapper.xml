@@ -55,7 +55,7 @@
                 AND strain_number LIKE concat('%', #{strainNumber}, '%')
             </if>
             <if test="strainId != null and strainId != ''">
-                AND number LIKE concat('%', #{strainId}, '%')
+                AND number = #{strainId}
             </if>
             <if test="domain != null and domain != ''">
                 AND domain LIKE concat('%', #{domain}, '%')
