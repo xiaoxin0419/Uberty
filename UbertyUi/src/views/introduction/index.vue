@@ -67,7 +67,14 @@ onBeforeUnmount(() => {
         ></router-link
       >
     </header>
-    <section class="intro-hero" aria-labelledby="intro-title">
+    <section
+      class="intro-hero"
+      aria-labelledby="intro-title"
+      @mouseenter="hovered = true"
+      @mouseleave="hovered = false"
+      @focusin="focused = true"
+      @focusout="leaveFocus"
+    >
       <div class="hero-copy">
         <p class="eyebrow"><span></span> ABOUT UBERTY</p>
         <h1 id="intro-title">
@@ -93,10 +100,6 @@ onBeforeUnmount(() => {
         aria-label="Harvest gallery"
         aria-roledescription="carousel"
         tabindex="0"
-        @mouseenter="hovered = true"
-        @mouseleave="hovered = false"
-        @focusin="focused = true"
-        @focusout="leaveFocus"
         @keydown.left.prevent="showPhoto(activeIndex - 1)"
         @keydown.right.prevent="showPhoto(activeIndex + 1)"
       >
@@ -117,7 +120,6 @@ onBeforeUnmount(() => {
               :loading="index === 0 ? 'eager' : 'lazy'"
             />
           </div>
-          <span class="photo-label">HARVEST STORIES</span>
           <div class="photo-caption">
             <span>THE FUTURE WE ENVISION</span>
             <p>The joy of harvest. The reason we grow.</p>
@@ -196,10 +198,10 @@ onBeforeUnmount(() => {
         <div class="mission-outlook">
           <h3>Hope in every field.<br />Joy in every harvest.</h3>
           <p>
-            The promise of a harvest is why we began and what keeps us exploring.
-            Through steady scientific progress, we envision healthy soils,
-            thriving crops, and the smiles of farmers becoming part of everyday
-            life.
+            The promise of a harvest is why we began and what keeps us
+            exploring. Through steady scientific progress, we envision healthy
+            soils, thriving crops, and the smiles of farmers becoming part of
+            everyday life.
           </p>
         </div>
       </div>
@@ -214,14 +216,12 @@ onBeforeUnmount(() => {
 <style scoped>
 .introduction-page {
   --green: #244f3d;
-  --muted: #697568;
-  --gold: #aa762c;
-  box-sizing: border-box;
+  --muted: #65716a;
+  --gold: #947039;
+  --content-gutter: clamp(22px, 5vw, 88px);
   min-height: 100vh;
-  padding: 0 clamp(22px, 5vw, 88px);
   color: #263f32;
-  background: radial-gradient(ellipse at 8% 18%, #edeedc 0, transparent 38%),
-    #faf9f3;
+  background: #f8f9f6;
   font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 .introduction-page *,
@@ -240,22 +240,22 @@ button {
 a:focus-visible,
 button:focus-visible,
 .harvest-gallery:focus-visible {
-  outline: 3px solid #aa762c;
+  outline: 3px solid #d9b97c;
   outline-offset: 5px;
 }
+/* The image stays full width; all foreground content shares its gutters. */
 .page-header,
-.intro-hero,
+.hero-copy,
 .mission-section,
 .page-footer {
-  max-width: 1320px;
-  margin: 0 auto;
+  width: 100%;
+  padding-inline: var(--content-gutter);
+  margin-inline: auto;
 }
 .page-header {
-  height: 96px;
+  height: 88px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #244f3d18;
 }
 .brand {
   display: flex;
@@ -266,234 +266,236 @@ button:focus-visible,
   letter-spacing: -0.8px;
 }
 .brand img {
+  display: block;
   width: 36px;
   height: 36px;
   object-fit: contain;
 }
 .brand span {
   border-left: 1px solid #244f3d35;
-  padding-left: 15px;
-  margin-left: 6px;
-  font-size: 12px;
+  padding-left: 20px;
+  margin-left: 10px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 2px;
   color: var(--muted);
 }
 .intro-hero {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: clamp(28px, 4vw, 68px);
-  align-items: center;
-  padding: 66px 0 62px;
+  width: 100%;
+  min-height: clamp(680px, 82vh, 960px);
+  background: #142a20;
+  color: #fffdf6;
+}
+.hero-copy {
+  z-index: 2;
+  min-width: 0;
+  align-self: center;
+  padding-block: 80px 174px;
+  pointer-events: none;
+}
+.hero-copy a {
+  pointer-events: auto;
 }
 .eyebrow {
-  margin: 0 0 22px;
+  margin: 0 0 24px;
   color: var(--gold);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 2px;
+  letter-spacing: 2.5px;
   line-height: 1.7;
 }
 .hero-copy .eyebrow {
   display: flex;
-  gap: 10px;
+  gap: 14px;
   align-items: center;
+  color: #e5cca0;
 }
 .eyebrow > span {
-  width: 7px;
-  height: 7px;
-  background: var(--gold);
-  border-radius: 50%;
+  width: 36px;
+  height: 1px;
+  background: currentColor;
 }
 h1 {
   margin: 0;
+  max-width: 780px;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(34px, 3.5vw, 54px);
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: -1px;
+  font-size: clamp(42px, 4.6vw, 72px);
+  font-weight: 400;
+  line-height: 1.16;
+  letter-spacing: -1.5px;
 }
 h1 span {
-  color: var(--gold);
+  color: #e5cca0;
 }
 .hero-description {
-  margin: 24px 0 30px;
-  font-size: 15px;
-  line-height: 2;
-  color: var(--muted);
+  max-width: 530px;
+  margin: 28px 0 34px;
+  font-size: 16px;
+  line-height: 1.9;
+  color: #f0f1e9;
 }
 .hero-actions {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 22px;
   font-size: 13px;
 }
 .primary-link {
   display: inline-flex;
   align-items: center;
-  gap: 22px;
-  background: var(--green);
-  color: #fffdf5;
-  padding: 16px 22px;
-  border-radius: 6px;
+  gap: 30px;
+  padding: 17px 24px;
+  border: 1px solid #e5cca0;
+  background: #e5cca0;
+  color: #183526;
   transition: background 0.2s;
 }
 .primary-link:hover {
-  background: #356b51;
+  background: #f3dfbc;
 }
 .hero-note {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-top: 42px;
-  color: #78816f;
+  margin-top: 34px;
+  color: #e0e6dc;
   font-size: 11px;
-  letter-spacing: 2px;
+  letter-spacing: 1.5px;
+  line-height: 1.7;
 }
 .hero-note > span {
+  flex-shrink: 0;
   width: 32px;
   height: 1px;
-  background: #b1b79e;
+  background: #d1d8c8;
 }
 .harvest-gallery {
+  position: absolute;
+  inset: 0;
   min-width: 0;
-  padding: 9px 9px 0;
-  background: #fffef9;
-  border: 1px solid #e9e7dc;
-  border-radius: 14px;
-  box-shadow: 0 20px 50px #31452c0e;
-  transform: rotate(1deg);
 }
 .photo-stage {
-  position: relative;
-  height: clamp(380px, 38vw, 540px);
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  border-radius: 8px;
-  background: #e1e4d6;
 }
 .photo-slide {
   position: absolute;
   inset: 0;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.65s ease, visibility 0.65s;
+  transition: opacity 0.8s ease, visibility 0.8s;
 }
 .photo-slide.active {
   opacity: 1;
   visibility: visible;
 }
 .photo-slide img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
 }
 .photo-stage::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    180deg,
-    #13271925,
-    transparent 30%,
-    transparent 52%,
-    #102818b5
-  );
+      90deg,
+      #091d15ed 0%,
+      #0b2118bd 35%,
+      #0d241a45 75%,
+      #0d241a26 100%
+    ),
+    linear-gradient(0deg, #091c15eb, transparent 40%);
   pointer-events: none;
-}
-.photo-label {
-  position: absolute;
-  z-index: 1;
-  top: 20px;
-  left: 20px;
-  padding: 8px 11px;
-  border: 1px solid #ffffff60;
-  border-radius: 3px;
-  background: #1833263b;
-  color: white;
-  font-size: 9px;
-  letter-spacing: 1.5px;
 }
 .photo-caption {
   position: absolute;
   z-index: 1;
-  bottom: 25px;
-  left: 26px;
-  right: 20px;
+  right: var(--content-gutter);
+  bottom: 130px;
+  max-width: 300px;
+  text-align: right;
   color: #fffdf5;
 }
 .photo-caption > span {
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 2px;
-  opacity: 0.85;
+  color: #e5cca0;
 }
 .photo-caption p {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(18px, 1.65vw, 25px);
+  font-size: 21px;
+  line-height: 1.5;
 }
 .gallery-controls {
-  min-height: 66px;
+  position: absolute;
+  z-index: 3;
+  bottom: 26px;
+  inset-inline: var(--content-gutter);
+  min-height: 68px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 10px;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid #ffffff40;
 }
 .photo-count {
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
-  color: #829080;
+  color: #d1d9cf;
   font-variant-numeric: tabular-nums;
 }
 .photo-count strong {
-  font-size: 19px;
-  color: var(--green);
-  margin-right: 5px;
+  font-size: 23px;
+  color: #fffdf5;
+  margin-right: 8px;
+  font-weight: 400;
 }
 .gallery-dots,
 .gallery-buttons {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 .gallery-dots button {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 32px;
+  width: 30px;
+  height: 44px;
   padding: 0;
   background: none;
   border: 0;
 }
 .gallery-dots span {
-  width: 5px;
-  height: 5px;
-  border-radius: 5px;
-  background: #c9cfbf;
-  transition: width 0.2s, background 0.2s;
+  width: 100%;
+  height: 2px;
+  background: #ffffff60;
+  transition: background 0.2s;
 }
 .gallery-dots .selected span {
-  width: 18px;
-  background: var(--green);
+  background: #e5cca0;
 }
 .gallery-buttons button {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid #e2e6dc;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--green);
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff60;
+  background: #10281b66;
+  color: #fffdf5;
 }
 .gallery-buttons button:hover {
-  background: #edf0e7;
+  background: #ffffff24;
 }
 .gallery-buttons .pause-button {
-  width: 48px;
+  width: 58px;
   border: 0;
-  border-radius: 4px;
   font-size: 11px;
 }
 .mission-section {
@@ -501,7 +503,7 @@ h1 span {
   grid-template-columns: 0.9fr 1.1fr;
   align-items: center;
   gap: clamp(28px, 4vw, 68px);
-  padding: 48px 0;
+  padding-block: 48px;
   border-top: 1px solid #244f3d20;
   border-bottom: 1px solid #244f3d20;
   scroll-margin-top: 30px;
@@ -542,29 +544,26 @@ h2 {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 30px 0;
+  padding-block: 30px;
   color: #7e8779;
   font-size: 11px;
   letter-spacing: 0.5px;
 }
-@media (max-width: 1000px) {
-  .intro-hero {
-    gap: 26px;
+@media (max-width: 900px) {
+  .photo-caption {
+    display: none;
   }
-  .gallery-controls {
-    padding: 0;
+  .photo-stage::after {
+    background: linear-gradient(90deg, #091d15e6, #0b21188c),
+      linear-gradient(0deg, #091c15eb, transparent 45%);
   }
-  .gallery-dots {
-    gap: 0;
-  }
-  .gallery-dots button {
-    width: 17px;
-  }
-  .hero-actions {
-    gap: 16px;
+  .mission-section {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding-block: 44px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 600px) {
   .page-header {
     height: 76px;
   }
@@ -572,61 +571,40 @@ h2 {
     display: none;
   }
   .intro-hero {
-    grid-template-columns: 1fr;
-    padding: 38px 0;
-    gap: 32px;
+    min-height: 740px;
+  }
+  .hero-copy {
+    padding-block: 60px 180px;
   }
   h1 {
-    font-size: clamp(34px, 7vw, 48px);
+    font-size: clamp(36px, 8.5vw, 50px);
+    letter-spacing: -0.8px;
+  }
+  .hero-description {
+    font-size: 14px;
+    margin: 24px 0 28px;
   }
   .hero-note {
-    margin-top: 24px;
+    font-size: 10px;
+    letter-spacing: 1px;
   }
-  .harvest-gallery {
-    transform: none;
+  .gallery-controls {
+    flex-wrap: wrap;
+    gap: 10px;
+    bottom: 20px;
   }
-  .photo-stage {
-    height: auto;
-    aspect-ratio: 4 / 3;
+  .gallery-dots {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
   }
   .gallery-dots button {
-    width: 20px;
-  }
-  .mission-section {
-    grid-template-columns: 1fr;
-    gap: 20px;
-    padding: 32px 0;
+    width: 28px;
   }
   .page-footer {
     flex-direction: column;
     gap: 8px;
     line-height: 1.7;
-  }
-}
-@media (max-width: 380px) {
-  .gallery-controls {
-    flex-wrap: wrap;
-    padding-top: 10px;
-  }
-  .gallery-dots {
-    order: 3;
-    width: 100%;
-    justify-content: center;
-  }
-  .gallery-dots button {
-    width: 15px;
-  }
-  .gallery-buttons {
-    gap: 2px;
-  }
-  .gallery-buttons button {
-    width: 28px;
-  }
-  .gallery-buttons .pause-button {
-    width: 44px;
-  }
-  .photo-caption {
-    left: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
