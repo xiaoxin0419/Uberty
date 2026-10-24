@@ -302,7 +302,8 @@ button:focus-visible,
 .page-header {
   position: relative;
   z-index: 4;
-  height: 88px;
+  height: 128px;
+  padding-bottom: 40px;
   display: flex;
   align-items: center;
   background: #f8f9f6;
@@ -311,8 +312,16 @@ button:focus-visible,
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: 24px;
-  background: linear-gradient(180deg, #142a2000, #142a2014 55%, #142a2038);
+  /* Keep the transition below the brand and above the photograph. */
+  height: 40px;
+  background: linear-gradient(
+    180deg,
+    #f8f9f6 0%,
+    #e1e7de 28%,
+    #9eafa0 58%,
+    #526d59 80%,
+    #142a20 100%
+  );
   pointer-events: none;
 }
 .brand {
@@ -349,7 +358,6 @@ button:focus-visible,
   min-height: clamp(680px, 82vh, 960px);
   background: #142a20;
   color: #fffdf6;
-  border-radius: 0 0 32px 32px;
   box-shadow: 0 18px 38px -20px #142a2045;
 }
 .hero-copy {
@@ -422,7 +430,6 @@ h1 span {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: 0 0 32px 32px;
 }
 .photo-slide {
   position: absolute;
@@ -663,7 +670,7 @@ h2 {
 }
 @media (max-width: 600px) {
   .page-header {
-    height: 76px;
+    height: 116px;
   }
   .brand span {
     display: none;
