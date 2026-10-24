@@ -50,7 +50,7 @@ const openModule = (path) => {
         class="module-card database-card"
         tabindex="0"
         role="link"
-        aria-label="Open Strain Data Center"
+        aria-label="Open Salt- and Alkali-Tolerant Strain Database"
         @click="openModule('/strains')"
         @keyup.enter="openModule('/strains')"
       >
@@ -59,7 +59,7 @@ const openModule = (path) => {
         </div>
         <div class="module-content">
           <span class="module-number">01</span>
-          <h3>Strain Data Center</h3>
+          <h3><span>Salt- and Alkali-Tolerant</span><span>Strain Database</span></h3>
           <div class="short-line"></div>
           <p>Explore integrated strain records and environmental metadata.</p>
           <div class="feature-list">
@@ -68,7 +68,7 @@ const openModule = (path) => {
             <span>Isolation Source Search</span>
           </div>
         </div>
-        <button class="card-arrow" type="button" aria-label="Open Strain Data Center">
+        <button class="card-arrow" type="button" aria-label="Open Salt- and Alkali-Tolerant Strain Database">
           <el-icon><Right /></el-icon>
         </button>
       </article>
@@ -91,7 +91,7 @@ const openModule = (path) => {
             <span class="status-pill">New</span>
           </div>
           <div class="short-line"></div>
-          <p>Synthetic community recommendations powered by intelligent matching.</p>
+          <p>Synthetic community design powered by intelligent matching.</p>
           <div class="feature-list">
             <span>Community Design</span>
             <span>Compatibility Analysis</span>
@@ -308,7 +308,7 @@ const openModule = (path) => {
 .module-card {
   position: relative;
   display: grid;
-  grid-template-columns: 82px 1fr;
+  grid-template-columns: 82px minmax(0, 1fr);
   gap: 20px;
   min-height: 185px;
   padding: 18px 30px;
@@ -373,6 +373,24 @@ const openModule = (path) => {
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(27px, 2vw, 37px);
   font-weight: 400;
+}
+
+.module-content {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.database-card h3 {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: clamp(31px, 2.3vw, 43px);
+  font-size: min(18px, 7cqi);
+  line-height: 1.1;
+}
+
+.database-card h3 span {
+  white-space: nowrap;
 }
 
 .title-row {
@@ -594,7 +612,7 @@ const openModule = (path) => {
   }
 
   .module-card {
-    grid-template-columns: 58px 1fr;
+    grid-template-columns: 58px minmax(0, 1fr);
     gap: 14px;
     padding: 18px 20px;
   }

@@ -191,15 +191,6 @@ onBeforeUnmount(() => {
           for further experiments and agricultural research.
         </p>
         <div class="mission-outlook">
-          <h3>Our Vision</h3>
-          <p>
-            We envision a future where saline-alkali lands support healthier
-            soils, resilient crops, and thriving farming communities. By
-            exploring the potential of microbial life, we aspire to bring
-            hope to every field and joy to every harvest.
-          </p>
-        </div>
-        <div class="mission-outlook">
           <h3>Our Mission</h3>
           <p>
             To advance the intelligent design of synthetic microbial communities
@@ -210,6 +201,56 @@ onBeforeUnmount(() => {
           </p>
         </div>
       </div>
+    </section>
+    <section class="vision-section" aria-labelledby="vision-title">
+      <p class="eyebrow">THE FUTURE WE ENVISION</p>
+      <h2 id="vision-title">Our Vision</h2>
+      <p class="vision-lead">
+        Hope in every field. Joy in every harvest.
+      </p>
+      <p class="vision-introduction">
+        We envision a future where saline-alkali lands nurture healthier soils,
+        more resilient crops, and thriving farming communities. By exploring
+        the potential of microbial life, we aspire to turn the challenges of
+        the land into opportunities for restoration, discovery, and lasting
+        agricultural abundance.
+      </p>
+      <div class="vision-grid">
+        <article>
+          <h3>Healthier Soils</h3>
+          <p>
+            We hope to deepen our understanding of how microbial communities
+            support soil function under saline and alkaline conditions. Our
+            vision is to help advance approaches that restore soil vitality,
+            sustain biodiversity, and build a stronger foundation for future
+            harvests while respecting the complexity of each ecosystem.
+          </p>
+        </article>
+        <article>
+          <h3>More Resilient Crops</h3>
+          <p>
+            We aspire to connect microbial knowledge with the practical needs
+            of crops and their environments. Through intelligent community
+            design and careful experimental validation, we aim to support
+            research into plant resilience and nutrient use, helping agriculture
+            adapt to challenging soils and a changing climate.
+          </p>
+        </article>
+        <article>
+          <h3>Thriving Farming Communities</h3>
+          <p>
+            We believe scientific progress should create shared opportunities.
+            By making strain data and design tools more accessible, we hope to
+            bring researchers and agricultural practitioners closer together,
+            encourage knowledge exchange, and contribute to a future in which
+            healthier land supports livelihoods across generations.
+          </p>
+        </article>
+      </div>
+      <p class="vision-closing">
+        From the smallest forms of life to the fields that sustain us, our
+        ambition is to help knowledge grow into lasting possibilities for the land.
+      </p>
     </section>
     <footer class="page-footer">
       <span>Uberty · Small life. Abundant possibilities.</span
@@ -252,6 +293,7 @@ button:focus-visible,
 .page-header,
 .hero-copy,
 .mission-section,
+.vision-section,
 .page-footer {
   width: 100%;
   padding-inline: var(--content-gutter);
@@ -263,17 +305,19 @@ button:focus-visible,
   height: 88px;
   display: flex;
   align-items: center;
-  background: linear-gradient(180deg, #f8f9f6, #eef1ea);
+  background: #f8f9f6;
 }
 .page-header::after {
   content: "";
   position: absolute;
-  inset: 100% 0 auto;
-  height: 42px;
-  background: linear-gradient(180deg, #eef1ea, #eef1ea99 25%, #eef1ea00);
+  inset: auto 0 0;
+  height: 24px;
+  background: linear-gradient(180deg, #142a2000, #142a2014 55%, #142a2038);
   pointer-events: none;
 }
 .brand {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -540,6 +584,57 @@ h2 {
   font-weight: 550;
   line-height: 1.5;
 }
+.vision-section {
+  padding-block: clamp(44px, 5vw, 76px);
+  background: linear-gradient(135deg, #edf2e9, #f5f6ef);
+  border-bottom: 1px solid #244f3d20;
+}
+.vision-section .eyebrow {
+  margin-bottom: 12px;
+}
+.vision-lead {
+  margin: 20px 0;
+  color: var(--green);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(26px, 3vw, 42px);
+  line-height: 1.35;
+}
+.vision-introduction,
+.vision-grid p,
+.vision-closing {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.95;
+}
+.vision-introduction {
+  max-width: 1000px;
+  margin: 0;
+}
+.vision-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 60px);
+  margin-top: 36px;
+}
+.vision-grid article {
+  padding-top: 24px;
+  border-top: 1px solid #244f3d30;
+}
+.vision-grid h3 {
+  margin: 0 0 16px;
+  color: var(--green);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.vision-grid p {
+  margin: 0;
+}
+.vision-closing {
+  margin: 36px 0 0;
+  color: var(--green);
+}
 .page-footer {
   display: flex;
   justify-content: space-between;
@@ -550,6 +645,9 @@ h2 {
   letter-spacing: 0.5px;
 }
 @media (max-width: 900px) {
+  .vision-grid {
+    grid-template-columns: 1fr;
+  }
   .photo-caption {
     display: none;
   }
