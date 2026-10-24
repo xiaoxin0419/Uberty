@@ -40,7 +40,7 @@ const openModule = (path) => {
             </svg>
           </div>
         </div>
-        <p class="platform-name">Synthetic Microbiome Intelligent Recommendation Platform</p>
+        <p class="platform-name">Intelligent Design Platform for Synthetic Microbial Communities in Saline-Alkali Soils</p>
       </div>
 
     </section>
@@ -106,7 +106,7 @@ const openModule = (path) => {
         class="module-card api-card"
         tabindex="0"
         role="link"
-        aria-label="Open API Services"
+        aria-label="Explore Open API"
         @click="openModule('/restapi')"
         @keyup.enter="openModule('/restapi')"
       >
@@ -115,7 +115,7 @@ const openModule = (path) => {
         </div>
         <div class="module-content">
           <span class="module-number">03</span>
-          <h3>API Services</h3>
+          <h3>Open API</h3>
           <div class="short-line"></div>
           <p>Connect trusted strain data to research tools and applications.</p>
           <div class="feature-list">
@@ -123,7 +123,7 @@ const openModule = (path) => {
             <span>Integration Ready</span>
           </div>
         </div>
-        <button class="card-arrow" type="button" aria-label="Open API Services">
+        <button class="card-arrow" type="button" aria-label="Explore Open API">
           <el-icon><Right /></el-icon>
         </button>
       </article>

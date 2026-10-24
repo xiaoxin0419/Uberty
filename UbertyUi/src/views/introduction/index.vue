@@ -85,11 +85,6 @@ onBeforeUnmount(() => {
           We connect soil, crops, and people through microbial science, working
           toward a future of flourishing fields.
         </p>
-        <div class="hero-actions">
-          <router-link class="primary-link" to="/syncom"
-            >Explore SynCom <el-icon><ArrowRight /></el-icon
-          ></router-link>
-        </div>
         <div class="hero-note">
           <span></span>Rooted in science. Inspired by the land.
         </div>
@@ -190,18 +185,28 @@ onBeforeUnmount(() => {
         <p>
           Uberty brings together
           <strong>strain data, soil conditions, and community design</strong> to
-          help researchers explore microbial combinations for different crops
-          and environments. We compare environmental suitability, functional
+          help researchers explore synthetic microbial communities for
+          saline-alkali soils. We compare environmental suitability, functional
           differences, and metabolic potential to identify promising communities
           for further experiments and agricultural research.
         </p>
         <div class="mission-outlook">
-          <h3>Hope in every field.<br />Joy in every harvest.</h3>
+          <h3>Our Vision</h3>
           <p>
-            The promise of a harvest is why we began and what keeps us
-            exploring. Through steady scientific progress, we envision healthy
-            soils, thriving crops, and the smiles of farmers becoming part of
-            everyday life.
+            We envision a future where saline-alkali lands support healthier
+            soils, resilient crops, and thriving farming communities. By
+            exploring the potential of microbial life, we aspire to bring
+            hope to every field and joy to every harvest.
+          </p>
+        </div>
+        <div class="mission-outlook">
+          <h3>Our Mission</h3>
+          <p>
+            To advance the intelligent design of synthetic microbial communities
+            for saline-alkali soils by connecting strain data, environmental
+            insights, and accessible research tools. We aim to help researchers
+            develop and experimentally validate promising communities, supporting
+            soil restoration and sustainable agriculture through open collaboration.
           </p>
         </div>
       </div>
@@ -253,9 +258,20 @@ button:focus-visible,
   margin-inline: auto;
 }
 .page-header {
+  position: relative;
+  z-index: 4;
   height: 88px;
   display: flex;
   align-items: center;
+  background: linear-gradient(180deg, #f8f9f6, #eef1ea);
+}
+.page-header::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 42px;
+  background: linear-gradient(180deg, #eef1ea, #eef1ea99 25%, #eef1ea00);
+  pointer-events: none;
 }
 .brand {
   display: flex;
@@ -270,6 +286,7 @@ button:focus-visible,
   width: 36px;
   height: 36px;
   object-fit: contain;
+  filter: drop-shadow(0 3px 6px #244f3d24);
 }
 .brand span {
   border-left: 1px solid #244f3d35;
@@ -288,6 +305,8 @@ button:focus-visible,
   min-height: clamp(680px, 82vh, 960px);
   background: #142a20;
   color: #fffdf6;
+  border-radius: 0 0 32px 32px;
+  box-shadow: 0 18px 38px -20px #142a2045;
 }
 .hero-copy {
   z-index: 2;
@@ -295,9 +314,6 @@ button:focus-visible,
   align-self: center;
   padding-block: 80px 174px;
   pointer-events: none;
-}
-.hero-copy a {
-  pointer-events: auto;
 }
 .eyebrow {
   margin: 0 0 24px;
@@ -337,23 +353,6 @@ h1 span {
   line-height: 1.9;
   color: #f0f1e9;
 }
-.hero-actions {
-  display: flex;
-  font-size: 13px;
-}
-.primary-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 30px;
-  padding: 17px 24px;
-  border: 1px solid #e5cca0;
-  background: #e5cca0;
-  color: #183526;
-  transition: background 0.2s;
-}
-.primary-link:hover {
-  background: #f3dfbc;
-}
 .hero-note {
   display: flex;
   align-items: center;
@@ -379,6 +378,7 @@ h1 span {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  border-radius: 0 0 32px 32px;
 }
 .photo-slide {
   position: absolute;
@@ -487,6 +487,7 @@ h1 span {
   width: 44px;
   height: 44px;
   border: 1px solid #ffffff60;
+  border-radius: 12px;
   background: #10281b66;
   color: #fffdf5;
 }
@@ -503,8 +504,7 @@ h1 span {
   grid-template-columns: 0.9fr 1.1fr;
   align-items: center;
   gap: clamp(28px, 4vw, 68px);
-  padding-block: 48px;
-  border-top: 1px solid #244f3d20;
+  padding-block: 64px;
   border-bottom: 1px solid #244f3d20;
   scroll-margin-top: 30px;
 }
