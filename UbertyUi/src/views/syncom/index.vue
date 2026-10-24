@@ -330,7 +330,6 @@ onBeforeUnmount(() => {
         <div>
           <p>UBERTY SYNTHETIC MICROBIOME</p>
           <h1>Synthetic Microbial Community Design Portal</h1>
-          <span>Environment-based strain selection and intelligent community assembly</span>
         </div>
       </header>
 
@@ -388,8 +387,6 @@ onBeforeUnmount(() => {
               <small>CROP SALINITY THRESHOLD</small>
               <strong>{{ cropThresholdLabel }} <span>dS/m</span></strong>
               <p>{{ selectedCrop?.saltTolerance || 'Tolerance info unavailable.' }}</p>
-              <p class="conversion-note" v-if="cropEstimate">System estimate: {{ cropEstimate.percent.toFixed(4) }}% (w/v). {{ cropEstimate.isRange ? 'Uses the threshold range midpoint. ' : '' }}Auto-filled below; editable.</p>
-              <p class="conversion-note">Approximation: % (w/v) ≈ dS/m × 0.064 (FAO AquaCrop). Crop threshold is not measured soil salinity; composition and extraction method affect the estimate.</p>
             </div>
           </div>
         </el-collapse-item>
@@ -439,9 +436,7 @@ onBeforeUnmount(() => {
               <div class="parameter-head">
                 <div>
                   <strong>Soil salinity (% w/v) <span class="required-mark">*</span></strong>
-                  <small>Input unit: % (w/v). System estimates from crop dS/m are editable; 1% (w/v) = 10 g/L.</small>
-                  <small v-if="cropEstimate">Crop threshold: {{ cropThresholdLabel }} dS/m. Estimate: {{ cropEstimate.percent.toFixed(4) }}% (w/v){{ cropEstimate.isRange ? ' (range midpoint)' : '' }}.</small>
-                  <small>{{ isAutoSalinity ? 'System-converted estimate; you can edit this value.' : 'Manual input; you can edit this value.' }}</small>
+                  <small>Salinity threshold · Unit: % (w/v) · Editable.</small>
                 </div>
               </div>
               <div class="parameter-control">
@@ -1035,7 +1030,6 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
-.threshold-card .conversion-note { grid-column: 1 / -1; }
 
 .threshold-card p {
   margin: 5px 0 0;

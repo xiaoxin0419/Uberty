@@ -338,6 +338,8 @@ button:focus-visible,
   display: block;
   width: 36px;
   height: 36px;
+  background-color: #fff;
+  border-radius: 50%;
   object-fit: contain;
   filter: drop-shadow(0 2px 3px #244f3d12);
 }
