@@ -302,8 +302,7 @@ button:focus-visible,
 .page-header {
   position: relative;
   z-index: 4;
-  height: 128px;
-  padding-bottom: 40px;
+  height: 88px;
   display: flex;
   align-items: center;
   background: #f8f9f6;
@@ -311,16 +310,16 @@ button:focus-visible,
 .page-header::after {
   content: "";
   position: absolute;
-  inset: auto 0 0;
-  /* Keep the transition below the brand and above the photograph. */
-  height: 40px;
+  inset: 0;
+  /* Share the header's height; keep the brand above the shaded background. */
   background: linear-gradient(
     180deg,
-    #f8f9f6 0%,
-    #e1e7de 28%,
-    #9eafa0 58%,
-    #526d59 80%,
-    #142a20 100%
+    #606a63 0%,
+    #58635b 18%,
+    #455349 38%,
+    #2d4034 60%,
+    #172e21 82%,
+    #091d15 100%
   );
   pointer-events: none;
 }
@@ -333,22 +332,23 @@ button:focus-visible,
   font-size: 27px;
   font-weight: 750;
   letter-spacing: -0.8px;
+  color: #fffdf6;
 }
 .brand img {
   display: block;
   width: 36px;
   height: 36px;
   object-fit: contain;
-  filter: drop-shadow(0 3px 6px #244f3d24);
+  filter: drop-shadow(0 2px 3px #244f3d12);
 }
 .brand span {
-  border-left: 1px solid #244f3d35;
+  border-left: 1px solid #ffffff40;
   padding-left: 20px;
   margin-left: 10px;
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 2px;
-  color: var(--muted);
+  color: #e0e6dc;
 }
 .intro-hero {
   position: relative;
@@ -358,7 +358,7 @@ button:focus-visible,
   min-height: clamp(680px, 82vh, 960px);
   background: #142a20;
   color: #fffdf6;
-  box-shadow: 0 18px 38px -20px #142a2045;
+  box-shadow: 0 2px 5px -2px #142a2012, 0 12px 24px -16px #142a2018;
 }
 .hero-copy {
   z-index: 2;
@@ -670,7 +670,7 @@ h2 {
 }
 @media (max-width: 600px) {
   .page-header {
-    height: 116px;
+    height: 76px;
   }
   .brand span {
     display: none;
