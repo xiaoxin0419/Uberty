@@ -1,10 +1,10 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowDown, ArrowUp, Search, RefreshRight, Filter } from '@element-plus/icons-vue'
 import { exportStrainsApi, isolationSourceOptionsApi, queryPageApi } from '@/api/strain'
-import { hasDetailValue } from './detailValue'
+import StrainDetails from './StrainDetails.vue'
 
 const route = useRoute()
 const exporting = ref(false)
@@ -116,42 +116,6 @@ const onIsolationVisibleChange = (visible) => {
   if (visible && !isolationLoading.value) refreshIsolationOptions(false)
 }
 
-const detailItems = computed(() => [
-  ['Strain ID', currentStrain.value.number],
-  ['Scientific name', currentStrain.value.scientificName],
-  ['Full scientific name', currentStrain.value.fullScientificName],
-  ['DSM number', currentStrain.value.dsmNumber],
-  ['Other strain number', currentStrain.value.strainNumber],
-  ['Domain', currentStrain.value.domain],
-  ['Phylum', currentStrain.value.phylum],
-  ['Class', currentStrain.value.classField],
-  ['Order', currentStrain.value.order],
-  ['Family', currentStrain.value.family],
-  ['Genus', currentStrain.value.genus],
-  ['Species', currentStrain.value.species],
-  ['Optimum pH', range(currentStrain.value.phOptimumMin, currentStrain.value.phOptimumMax)],
-  ['Growth pH', range(currentStrain.value.phGrowthMin, currentStrain.value.phGrowthMax)],
-  ['Optimum salinity (%)', range(currentStrain.value.saltOptimumMin, currentStrain.value.saltOptimumMax)],
-  ['Growth salinity (%)', range(currentStrain.value.saltGrowthMin, currentStrain.value.saltGrowthMax)],
-  ['IAA production (μg/mL)', currentStrain.value.iaaProduction],
-  ['Phosphate solubilization (μg/mL)', currentStrain.value.phosphateSolubilization],
-  ['Nitrogen fixation (μmol C₂H₄/h/mg protein)', currentStrain.value.nitrogenFixation],
-  ['EPS production (mg/L)', currentStrain.value.epsProduction],
-  ['ACC deaminase (μmol α-KB/h/mg protein)', currentStrain.value.accDeaminase],
-  ['Isolation source level 1', currentStrain.value.isolationSourceLevel1],
-  ['Isolation source level 2', currentStrain.value.isolationSourceLevel2],
-  ['Isolation source level 3', currentStrain.value.isolationSourceLevel3],
-  ['INSDC accession', currentStrain.value.genomeSequencesInsdcAccession],
-  ['Assembly level', currentStrain.value.genomeSequencesAssemblyLevel]
-].filter(([, value]) => hasDetailValue(value)))
-
-const range = (min, max) => {
-  if (!hasDetailValue(min) && !hasDetailValue(max)) return null
-  if (!hasDetailValue(min)) return `≤ ${max}`
-  if (!hasDetailValue(max)) return `≥ ${min}`
-  return `${min} – ${max}`
-}
-
 let pageRequest = 0
 const queryPage = async () => {
   const requestId = ++pageRequest
@@ -213,7 +177,7 @@ watch(() => route.path, path => {
   <div class="strain-page">
     <div class="page-title">
       <div>
-        <h1>Strain Search</h1>
+        <h1><span class="section-icon" aria-hidden="true"><el-icon><Search /></el-icon></span>Strain Search</h1>
         <p>Explore strains by name, taxonomy and isolation source.</p>
       </div>
       <div class="actions">
@@ -227,7 +191,6 @@ watch(() => route.path, path => {
 
     <el-card shadow="never" class="search-card">
       <el-form label-position="top" @submit.prevent="pagination.page = 1; queryPage()">
-        <div class="filter-section-heading"><div class="section-icon"><el-icon><Search /></el-icon></div><div><h2>Find a strain</h2><p>Start with a name or identifier.</p></div></div>
         <div class="filter-grid basic-grid">
         <el-form-item label="Scientific name">
           <el-input v-model="filters.scientificName" placeholder="e.g. Bacillus subtilis" clearable />
@@ -277,7 +240,7 @@ watch(() => route.path, path => {
         </el-collapse-transition>
         <div class="filter-footer">
           <span class="filter-hint">{{ showAdvanced ? 'Filled fields are combined with AND.' : 'Use advanced filters to refine your results.' }}</span>
-          <div class="filter-buttons"><el-button :icon="RefreshRight" @click="reset">Reset</el-button><el-button type="primary" :icon="Search" :loading="loading" native-type="submit">Search strains</el-button></div>
+          <div class="filter-buttons"><el-button :icon="RefreshRight" @click="reset">Reset</el-button><el-button type="primary" :icon="Search" :loading="loading" native-type="submit">Simple search</el-button></div>
         </div>
       </el-form>
     </el-card>
@@ -308,23 +271,7 @@ watch(() => route.path, path => {
       @current-change="onPageChange"
     />
 
-    <el-dialog v-model="dialogVisible" title="Strain details" width="760px">
-      <el-descriptions :column="2" border>
-        <el-descriptions-item
-          v-for="[label, value] in detailItems"
-          :key="label"
-          :label="label"
-        >
-          <a
-            v-if="label === 'INSDC accession' && currentStrain.insdcAccessionLink && value"
-            :href="currentStrain.insdcAccessionLink"
-            target="_blank"
-            rel="noopener noreferrer"
-          >{{ value }}</a>
-          <span v-else>{{ value ?? '-' }}</span>
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-dialog>
+    <StrainDetails v-model="dialogVisible" :strain="currentStrain" />
   </div>
 </template>
 
@@ -347,6 +294,9 @@ watch(() => route.path, path => {
 }
 
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0 0 6px;
 }
 

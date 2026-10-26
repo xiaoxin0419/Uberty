@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import { Delete, Link, Plus, Download, Search, ArrowLeft } from '@element-plus/icons-vue'
 import { advancedSearchApi } from '@/api/strain'
 import { fieldGroups, searchFields, operators, needsValue, validateGroups } from './searchFields'
-import { hasDetailValue } from './detailValue'
+import StrainDetails from './StrainDetails.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,14 +26,6 @@ let requestId = 0
 const allSelected = computed(() => rows.value.length > 0 && selected.value.length === rows.value.length)
 const conditionCount = computed(() => groups.value.reduce((sum, group) => sum + group.length, 0))
 const getValue = (row, field) => row[field === 'strainId' ? 'number' : field]
-const detailItems = computed(() => {
-  if (!currentStrain.value) return []
-  const numericFields = ['phOptimumMin', 'phOptimumMax', 'phGrowthMin', 'phGrowthMax', 'saltOptimumMin', 'saltOptimumMax', 'saltGrowthMin', 'saltGrowthMax', 'iaaProduction', 'phosphateSolubilization', 'nitrogenFixation', 'epsProduction', 'accDeaminase']
-  return [
-    ...searchFields.map(([key, label]) => [key, label, getValue(currentStrain.value, key)]),
-    ...numericFields.map(key => [key, key.replace(/([A-Z])/g, ' $1'), currentStrain.value[key]])
-  ].filter(([, , value]) => hasDetailValue(value))
-})
 const examples = [
   { title: 'Bacillus isolated from soil', groups: [[
     { field: 'genus', operator: 'equals', value: 'Bacillus' },
@@ -166,7 +158,7 @@ watch(() => route.query.q, async q => {
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <router-link to="/index">Home</router-link><span>/</span><router-link to="/strains">Strain Data Center</router-link><span>/</span><span>Advanced search</span>
     </nav>
-    <div class="page-heading"><div><h1>Advanced search</h1><p>Build a query. Discover the strains that match.</p></div><span class="data-label">UBERTY · STRAIN DATA CENTER</span></div>
+    <div class="page-heading"><div><h1>Advanced search</h1></div><span class="data-label">UBERTY · STRAIN DATA CENTER</span></div>
 
     <div class="search-workspace">
       <aside class="query-panel">
@@ -239,11 +231,7 @@ watch(() => route.query.q, async q => {
       </section>
     </div>
 
-    <el-dialog v-model="detailsVisible" title="Strain details" width="min(760px, 94vw)">
-      <el-descriptions v-if="currentStrain" :column="1" border>
-        <el-descriptions-item v-for="[key, label, value] in detailItems" :key="key" :label="label">{{ value }}</el-descriptions-item>
-      </el-descriptions>
-    </el-dialog>
+    <StrainDetails v-model="detailsVisible" :strain="currentStrain" />
   </main>
 </template>
 

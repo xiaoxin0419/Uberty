@@ -63,9 +63,8 @@ const openModule = (path) => {
           <div class="short-line"></div>
           <p>Explore integrated strain records and environmental metadata.</p>
           <div class="feature-list">
-            <span>Basic Search</span>
+            <span>Simple Search</span>
             <span>Advanced Search</span>
-            <span>Isolation Source Search</span>
           </div>
         </div>
         <button class="card-arrow" type="button" aria-label="Open Salt- and Alkali-Tolerant Strain Database">
@@ -77,7 +76,7 @@ const openModule = (path) => {
         class="module-card syncom-card"
         tabindex="0"
         role="link"
-        aria-label="Open SynCom Designer"
+        aria-label="Open Syncom Design"
         @click="openModule('/syncom')"
         @keyup.enter="openModule('/syncom')"
       >
@@ -87,7 +86,7 @@ const openModule = (path) => {
         <div class="module-content">
           <span class="module-number">02</span>
           <div class="title-row">
-            <h3>Syncom</h3>
+            <h3>Syncom Design</h3>
             <span class="status-pill">New</span>
           </div>
           <div class="short-line"></div>
@@ -97,7 +96,7 @@ const openModule = (path) => {
             <span>Compatibility Analysis</span>
           </div>
         </div>
-        <button class="card-arrow" type="button" aria-label="Open SynCom Designer">
+        <button class="card-arrow" type="button" aria-label="Open Syncom Design">
           <el-icon><Right /></el-icon>
         </button>
       </article>
@@ -373,6 +372,7 @@ const openModule = (path) => {
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(27px, 2vw, 37px);
   font-weight: 400;
+  line-height: 1.1;
 }
 
 .module-content {
@@ -383,10 +383,8 @@ const openModule = (path) => {
 .database-card h3 {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  height: clamp(31px, 2.3vw, 43px);
+  min-height: 2.2em;
   font-size: min(18px, 7cqi);
-  line-height: 1.1;
 }
 
 .database-card h3 span {
@@ -395,11 +393,13 @@ const openModule = (path) => {
 
 .title-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
 
 .status-pill {
+  flex-shrink: 0;
+  margin-top: 8px;
   padding: 5px 9px;
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 999px;
@@ -624,12 +624,6 @@ const openModule = (path) => {
 
   .module-icon .el-icon {
     font-size: 30px;
-  }
-
-  .title-row {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 6px;
   }
 
   .home-footer {
