@@ -76,6 +76,32 @@ class MetabolicRankingServiceTest {
     }
 
     @Test
+    void metabolicRankUsesOnlyMipSumRegardlessOfMro() {
+        ParetoSolution a=solution(.8,1,2,3,4,5), b=solution(.8,6,7,8,9,10),
+                c=solution(.8,11,12,13,14,15), d=solution(.8,16,17,18,19,20);
+        List<StrainPairMetabolicScore> rows=new ArrayList<>(pairs(a,5,.9));
+        rows.addAll(pairs(b,3,.1)); rows.addAll(pairs(c,3,.8)); rows.addAll(pairs(d,1,0));
+        when(mapper.findWithinNumbers(anyList())).thenReturn(rows);
+        var result=service.rank(List.of(d,c,b,a));
+        var communities=result.getTopCommunities();
+        assertEquals(a.getKey(),communities.get(0).getSolution().getKey());
+        assertEquals(d.getKey(),communities.get(3).getSolution().getKey());
+        assertEquals(List.of(1.,2.5,2.5,4.),communities.stream()
+                .map(MetabolicRankingResult.Community::getMetabolicRank).toList());
+        for (var community : communities) {
+            assertEquals(community.getMipSum(),community.getMetabolicScore());
+            assertEquals(community.getMipRank(),community.getMetabolicRank());
+        }
+        // Missing MRO must not improve a community's metabolic or final ranking.
+        rows.forEach(row -> row.setMroScore(null));
+        var missing=service.rank(List.of(d,c,b,a)).getTopCommunities();
+        assertEquals(communities.stream().map(v->v.getSolution().getKey()).toList(),
+                missing.stream().map(v->v.getSolution().getKey()).toList());
+        assertEquals(communities.stream().map(MetabolicRankingResult.Community::getCombinedScore).toList(),
+                missing.stream().map(MetabolicRankingResult.Community::getCombinedScore).toList());
+    }
+
+    @Test
     void equalScoresKeepAverageScoringRanksButReceiveSequentialFinalRanks() {
         ParetoSolution a=solution(.8,1,2,3,4,5),b=solution(.8,6,7,8,9,10);
         List<StrainPairMetabolicScore> rows=new ArrayList<>(pairs(a,0,0)); rows.addAll(pairs(b,0,0));

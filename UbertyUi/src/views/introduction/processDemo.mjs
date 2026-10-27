@@ -282,12 +282,11 @@ export function makeDemo(initialSeed = 524) {
       gaRank: gaRanks.get(row.id),
       mipRank: mipRanks.get(row.id),
       mroRank: mroRanks.get(row.id),
-      metabolicPoints:
-        2 * (n + 1) - mipRanks.get(row.id) - mroRanks.get(row.id),
+      metabolicScore: row.mip,
     });
   const metabolicRanks = averageRanks(
     metabolic,
-    (a, b) => b.metabolicPoints - a.metabolicPoints
+    (a, b) => b.metabolicScore - a.metabolicScore
   );
   for (const row of metabolic)
     Object.assign(row, {

@@ -136,7 +136,8 @@ test("The walkthrough connects filtering, operators, crowding truncation and ran
   assert.ok(d.ordered[5].crowding > d.ordered[6].crowding);
   const n = d.metabolic.length;
   for (const row of d.metabolic) {
-    assert.equal(row.metabolicPoints, 2 * (n + 1) - row.mipRank - row.mroRank);
+    assert.equal(row.metabolicScore, row.mip);
+    assert.equal(row.metabolicRank, row.mipRank);
     assert.equal(row.combined, row.gaPoints + row.modelPoints);
     assert.equal(row.modelPoints, n + 1 - row.metabolicRank);
   }

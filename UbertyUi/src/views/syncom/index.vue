@@ -26,6 +26,8 @@ const ph = ref(null)
 const salinity = ref(null)
 const generating = ref(false)
 const hasGenerated = ref(false)
+const detailsVisible = ref(false)
+const detailsEl = ref()
 const result = ref(null)
 const activePanels = ref(['location', 'crop', 'soil'])
 const radarEl = ref()
@@ -69,7 +71,6 @@ const inputMode = computed(() => {
   return 'Waiting for input…'
 })
 
-const rankingStrains = computed(() => result.value?.ranking || [])
 const selectedSolutionIndex = ref(0)
 const metabolicResult = computed(() => result.value?.metabolicRanking)
 const finalCommunities = computed(() => metabolicResult.value?.topCommunities || [])
@@ -78,8 +79,17 @@ const displayedSolutions = computed(() => finalCommunities.value.length
   ? finalCommunities.value.map(c => c.solution) : (result.value?.paretoSolutions || []))
 const selectedSolution = computed(() => displayedSolutions.value[selectedSolutionIndex.value])
 const taxonomyColors = computed(() => genusPalette(finalCommunities.value))
-const chooseCommunity = row => {
-  selectedSolutionIndex.value = finalCommunities.value.findIndex(c => c.solution.key === row.solution.key)
+const selectedTaxonomyColors = computed(() => Object.fromEntries(
+  [...new Set((selectedCommunity.value?.nodes || []).map(genusName))]
+    .map(genus => [genus, taxonomyColors.value[genus]])
+))
+const chooseCommunity = async row => {
+  const index = finalCommunities.value.findIndex(c => c.solution.key === row.solution.key)
+  if (index < 0) return
+  selectedSolutionIndex.value = index
+  detailsVisible.value = true
+  await nextTick()
+  detailsEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 const syncomMembers = computed(() => selectedSolution.value?.members || [])
 const pairwise = computed(() => selectedSolution.value?.pairwise || [])
@@ -183,13 +193,6 @@ const dominantFunction = (detail) => {
   const [key] = entries.sort((a, b) => b[1] - a[1])[0]
   return map[key] || key
 }
-const pgprSummary = (detail) => {
-  if (!detail) return '-'
-  return Object.entries(pgprLabel)
-    .map(([k, l]) => `${l}: ${Number(detail[k] ?? 0).toFixed(3)}`)
-    .join(' · ')
-}
-
 // Clear both tracked instances and any surviving DOM-bound instance (e.g. after HMR).
 const disposeCharts = () => {
   const charts = new Set([radarChart, networkChart, mipHeatmapChart, mroHeatmapChart])
@@ -269,6 +272,8 @@ const generateSyncom = async () => {
     ElMessage.warning('Soil pH is required for Gaussian EWM-TOPSIS ranking')
     return
   }
+  detailsVisible.value = false
+  disposeCharts()
   generating.value = true
   try {
     const res = await recommendSyncomApi({
@@ -480,131 +485,45 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="metrics">
-          <div><span>{{ result.totalStrains }}</span><small>Modeled strains</small></div>
-          <div><span>{{ result.filteredStrains }}</span><small>Survive environment filter</small></div>
-          <div><span>{{ result.candidateSize }}</span><small>Top20 strains (before PGPR checks)</small></div>
-          <div><span>{{ result.combinationsEvaluated?.toLocaleString() }}</span><small>Unique communities evaluated</small></div>
-        </div>
-
-        <div class="ga-banner">
-          <div class="ga-item">
-            <small>GENERATIONS</small>
-            <strong>{{ result.generations }}<span> / {{ result.maxGenerations }}</span></strong>
-          </div>
-          <div class="ga-item">
-            <small>POPULATION P</small>
-            <strong>{{ result.populationSize }}</strong>
-          </div>
-          <div class="ga-item">
-            <small>CROSSOVER pC</small>
-            <strong>{{ result.crossoverRate }}</strong>
-          </div>
-          <div class="ga-item">
-            <small>MUTATION pM</small>
-            <strong>{{ result.mutationRate }}</strong>
-          </div>
-          <div class="ga-item ga-status">
-            <small>METHOD</small>
-            <strong>{{ result.optimizationStatus === 'EXACT_SMALL_POOL' ? 'EXACT ENUMERATION' : result.optimizationStatus === 'INSUFFICIENT_DATA' ? 'INSUFFICIENT DATA' : 'NSGA-II' }}</strong>
-          </div>
+          <div><span>{{ result.totalStrains }}</span><small>Strains Evaluated</small></div>
+          <div><span>{{ result.filteredStrains }}</span><small>Environment-Compatible Strains</small></div>
+          <div><span>{{ result.candidateSize }}</span><small>Top-Ranked Strains</small></div>
+          <div><span>{{ result.combinationsEvaluated?.toLocaleString() }}</span><small>SynCom Candidates</small></div>
         </div>
 
         <div v-if="finalCommunities.length" class="pareto-panel">
-          <el-table :data="finalCommunities" border stripe highlight-current-row :current-row-key="selectedCommunity?.solution.key"
-            row-key="solution.key" @row-click="chooseCommunity" style="cursor: pointer" max-height="430">
-            <el-table-column prop="finalRank" label="Final rank" width="90" />
-            <el-table-column label="Members (number)" min-width="190"><template #default="{ row }">{{ row.solution.members.map(m => m.number).join(', ') }}</template></el-table-column>
-            <el-table-column prop="geneticRank" label="GA rank" width="85" />
-            <el-table-column label="MIP sum" width="100"><template #default="{ row }">{{ formatObjective(row.mipSum) }}</template></el-table-column>
-            <el-table-column label="MRO sum" width="100"><template #default="{ row }">{{ formatObjective(row.mroSum) }}</template></el-table-column>
-            <el-table-column prop="metabolicRank" label="Metabolic rank" width="120" />
-            <el-table-column prop="combinedScore" label="Combined points" width="135" />
-            <el-table-column label="Details" width="100"><template #default="{ row }"><el-button link type="primary" @click.stop="chooseCommunity(row)">View</el-button></template></el-table-column>
+          <el-table class="final-communities-table" :data="finalCommunities" border stripe highlight-current-row :current-row-key="selectedCommunity?.solution.key"
+            row-key="solution.key" max-height="430">
+            <el-table-column prop="finalRank" label="Final rank" width="120" />
+            <el-table-column label="Syncoms (number)" min-width="360"><template #default="{ row }">{{ row.solution.members.map(m => m.number).join(', ') }}</template></el-table-column>
+            <el-table-column label="Details" width="120" align="center"><template #default="{ row }"><el-button link type="primary" @click.stop="chooseCommunity(row)">View</el-button></template></el-table-column>
           </el-table>
 
         </div>
-        <div v-if="displayedSolutions.length" class="pareto-panel">
-          <h3>{{ finalCommunities.length ? 'Selected community details' : 'Stage 2 alternatives (not final recommendations)' }}</h3>
-
-          <div class="community-controls">
-          <el-select v-model="selectedSolutionIndex" class="community-selector">
-            <el-option v-for="(solution, index) in displayedSolutions" :key="solution.key" :value="index"
-              :label="`Plan ${index + 1}: F1 ${formatObjective(solution.f1)} / F2 ${formatObjective(solution.f2)} / F3 ${formatObjective(solution.f3)}`" />
-          </el-select>
-            <el-popover v-if="selectedCommunity" trigger="click" placement="bottom-start" :width="480"
-              :popper-style="{ maxWidth: 'calc(100vw - 32px)' }">
-              <template #reference>
-                <el-button link type="primary">Notes &amp; Details</el-button>
-              </template>
-              <div class="community-notes">
-          <p v-if="selectedCommunity">Selected rank {{ selectedCommunity.finalRank }}:
-            genetic points {{ selectedCommunity.geneticRankPoints }} + metabolic points {{ selectedCommunity.metabolicRankPoints }}
-            = {{ selectedCommunity.combinedScore }}.
-            Metabolic inputs: MIP rank {{ selectedCommunity.mipRank }}; MRO rank {{ selectedCommunity.mroRank }}.</p>
-          <p v-if="selectedCommunity.missingPairCount">{{ selectedCommunity.missingPairCount }} / 10 pairs contain missing scores. Missing values count as 0 for ranking; missing MRO can improve the rank. White network lines and pale heatmap cells (0*) indicate missing data, not measured zeros.</p>
-          <p>Both heatmaps use the same genus-sorted order, with no clustering. Diagonals are not scored. MIP colors share one scale across all displayed communities; MRO uses 0-1.</p>
-              </div>
-            </el-popover>
-          </div>
-          <div class="metrics">
-            <div><span>{{ formatObjective(selectedSolution?.f1) }}</span><small>F1: minimum Ci</small></div>
-            <div><span>{{ formatObjective(selectedSolution?.f2) }}</span><small>F2: mean Bray-Curtis</small></div>
-            <div><span>{{ formatObjective(selectedSolution?.f3) }}</span><small>F3: mean Jaccard distance</small></div>
-            <div><span>{{ selectedCommunity?.geneticFront ?? '--' }}</span><small>Pareto layer in shared cohort</small></div>
-          </div>
-        </div>
+        <section v-if="detailsVisible" ref="detailsEl" class="community-detail-section" aria-labelledby="community-detail-title">
+          <header class="community-detail-heading">
+            <div class="detail-title-group">
+              <span class="detail-title-icon" aria-hidden="true"><el-icon><DataAnalysis /></el-icon></span>
+              <h3 id="community-detail-title">Selected community details</h3>
+            </div>
+            <span v-if="selectedCommunity" class="selected-rank">Rank {{ selectedCommunity.finalRank }}</span>
+          </header>
         <div class="strain-table">
           <div class="table-head">
             <span>Strain ID</span>
             <span>Genus / Species</span>
             <span>Primary function</span>
             <span>Ci</span>
-            <span>Normalized PGPR (0-1)</span>
           </div>
           <div v-for="item in syncomMembers" :key="item.id" class="table-row">
             <strong>{{ item.number }}</strong>
             <em>{{ item.scientificName }}</em>
             <span>{{ dominantFunction(item.pgprNormalized) }}</span>
             <span>{{ formatObjective(item.closeness) }}</span>
-            <span class="pgpr-summary">{{ pgprSummary(item.pgprNormalized) }}</span>
           </div>
           <div v-if="syncomMembers.length === 0" class="empty-result">
             {{ result.optimizationMessage }}
           </div>
-        </div>
-
-        <div class="ranking-block">
-          <div class="ranking-title">
-            <strong>Strain ranking</strong>
-            <small>
-              Gaussian EWM-TOPSIS: ranked by Ci (0-1); PGPR does not affect Top 20.
-              Weights: pH {{ ((result.environmentWeights?.ph ?? 0) * 100).toFixed(2) }}%,
-              salinity {{ ((result.environmentWeights?.salinity ?? 0) * 100).toFixed(2) }}%
-            </small>
-          </div>
-          <el-table
-            :data="rankingStrains"
-            size="small"
-            border
-            max-height="420"
-            empty-text="No strains available"
-          >
-            <el-table-column type="index" label="#" width="52" />
-            <el-table-column prop="number" label="Strain ID" width="130" />
-            <el-table-column prop="scientificName" label="Scientific name" min-width="220" />
-            <el-table-column label="pH membership" width="130" align="center">
-              <template #default="{ row }">{{ Number(row.phMembership).toFixed(4) }}</template>
-            </el-table-column>
-            <el-table-column label="Salinity membership" width="155" align="center">
-              <template #default="{ row }">{{ Number(row.salinityMembership).toFixed(4) }}</template>
-            </el-table-column>
-            <el-table-column prop="closeness" label="Ci" width="100" align="center" sortable>
-              <template #default="{ row }">{{ Number(row.closeness).toFixed(4) }}</template>
-            </el-table-column>
-            <el-table-column label="PGPR" width="70" align="center">
-              <template #default="{ row }">{{ row.pgprScore }}</template>
-            </el-table-column>
-          </el-table>
         </div>
 
         <el-alert v-if="selectedSolution && !selectedCommunity" type="warning" :closable="false" show-icon
@@ -612,13 +531,14 @@ onBeforeUnmount(() => {
           :description="`${metabolicResult?.message || 'No third-stage result was returned. Restart the backend and generate a new result.'} The charts below show stage-two functional differences only. See the excluded-pair list above.`"
           style="margin: 20px 0" />
         <section v-if="selectedCommunity" :key="selectedCommunity.solution.key" class="metabolic-details">
-          <div class="metrics">
+          <div class="metrics metabolic-metrics">
             <div><span>{{ selectedCommunity.edgeCount }} / 10</span><small>MIP-positive edges</small></div>
             <div><span>{{ formatObjective(selectedCommunity.density) }}</span><small>Network density</small></div>
             <div><span>{{ formatObjective(selectedCommunity.averageStrength) }}</span><small>Mean node strength</small></div>
             <div><span>{{ formatObjective(selectedCommunity.mipSum) }}</span><small>Total edge weight</small></div>
+            <div><span>{{ formatObjective(selectedCommunity.mipSum) }} / {{ formatObjective(selectedCommunity.mroSum) }}</span><small>MIP sum / MRO sum</small></div>
           </div>
-          <div class="taxonomy-legend"><span v-for="(color, genus) in taxonomyColors" :key="genus"><i :style="{ background: color }"></i>{{ genus }}</span></div>
+          <div class="taxonomy-legend"><span v-for="(color, genus) in selectedTaxonomyColors" :key="genus"><i :style="{ background: color }"></i>{{ genus }}</span></div>
           <div class="heatmap-grid">
             <div ref="mipHeatmapEl" class="metabolic-heatmap"></div>
             <div ref="mroHeatmapEl" class="metabolic-heatmap"></div>
@@ -676,7 +596,7 @@ onBeforeUnmount(() => {
               Pools with at most 80 combinations use exact enumeration. Larger pools run 500 generations.
               The final survivor cohort is then evaluated using all ten database MIP/MRO pairs per community.
               Missing scores count as zero in both rankings, which use the same N; invalid identities or scores are excluded.
-              MIP sum is ranked descending and MRO sum ascending; their rank points determine metabolic rank.
+              Metabolic rank is determined directly by MIP sum descending; MRO is shown for reference only.
               Genetic and metabolic scoring ranks use average ranks for ties; their rank points are added for the final ordering.
               Final ranks are consecutive integers from 1 to N. Equal total points are ordered by metabolic rank,
               then genetic order, then community key.
@@ -684,17 +604,13 @@ onBeforeUnmount(() => {
             </p>
           </div>
         </div>
+        </section>
       </section>
     </section>
   </div>
 </template>
 
 <style scoped>
-.community-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
-.community-selector { flex: 0 1 650px; min-width: 0; width: 100%; }
-.community-notes { line-height: 1.7; overflow-wrap: anywhere; }
-.community-notes p { margin: 0 0 12px; }
-.community-notes p:last-child { margin-bottom: 0; }
 
 .heatmap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .metabolic-heatmap { height: 430px; min-width: 0; }
@@ -702,8 +618,18 @@ onBeforeUnmount(() => {
 .taxonomy-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .taxonomy-legend i { display: inline-block; width: 15px; height: 15px; }
 .metabolic-details { margin: 24px 0; padding: 18px; background: #fff; border: 1px solid #dce5e4; border-radius: 14px; }
+.metrics.metabolic-metrics { grid-template-columns: repeat(5, minmax(140px, 1fr)); overflow-x: auto; }
+.metrics.metabolic-metrics > div { border-right: 1px solid var(--line); border-bottom: 0; }
+.metrics.metabolic-metrics > div:last-child { border-right: 0; }
 @media (max-width: 850px) { .heatmap-grid { grid-template-columns: 1fr; } }
 
+.community-detail-section { margin-top: 28px; scroll-margin-top: 24px; }
+.community-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border: 1px solid #dce5e4; border-radius: 12px; background: #fff; }
+.detail-title-group { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.detail-title-icon { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; background: #edf5f2; color: #347d76; font-size: 21px; }
+.community-detail-heading h3 { margin: 0; font-size: clamp(17px, 2vw, 21px); font-weight: 600; line-height: 1.4; color: #20363b; }
+.selected-rank { flex-shrink: 0; padding: 5px 12px; border: 1px solid #dce5e4; border-radius: 20px; font-size: 12px; color: #52716b; }
+.final-communities-table :deep(.cell) { white-space: nowrap; padding: 0 20px; }
 .pareto-panel { margin: 20px 0; padding: 18px; background: #f1f7f5; border-radius: 12px; line-height: 1.7; }
 .syncom-page {
   --ink: #20363b;
@@ -1202,55 +1128,6 @@ onBeforeUnmount(() => {
   color: #79878a;
 }
 
-.ga-banner {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  margin-top: 10px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fff;
-  box-shadow: 0 4px 14px rgba(36, 61, 67, 0.045);
-}
-
-.ga-item {
-  padding: 11px 15px;
-  border-right: 1px solid var(--line);
-  text-align: center;
-}
-
-.ga-item:last-child {
-  border-right: 0;
-}
-
-.ga-item small {
-  display: block;
-  margin-bottom: 3px;
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #7c898c;
-}
-
-.ga-item strong {
-  font-size: 15px;
-  color: #2c706a;
-}
-
-.ga-item strong span {
-  font-size: 10px;
-  font-weight: 500;
-  color: #8a979a;
-}
-
-.ga-status.ok strong {
-  color: #2e7d53;
-}
-
-.ga-status.warn strong {
-  color: #c98b2a;
-}
-
 .strain-table {
   margin-top: 13px;
   overflow: hidden;
@@ -1263,7 +1140,7 @@ onBeforeUnmount(() => {
 .table-head,
 .table-row {
   display: grid;
-  grid-template-columns: 0.75fr 1.3fr 1.35fr 1.15fr 1.25fr;
+  grid-template-columns: 0.7fr 2fr 1.5fr 0.7fr;
   align-items: center;
   gap: 13px;
   min-height: 46px;
@@ -1430,47 +1307,6 @@ onBeforeUnmount(() => {
 .network-legend .competitive { border-color: #d08a38; border-top-style: dashed; }
 .network-legend .antagonistic { border-color: #c0553f; border-top-width: 3px; }
 
-.pgpr-summary {
-  font-size: 10px;
-  letter-spacing: 0.02em;
-  color: #5a6a6e;
-}
-
-.ranking-block {
-  margin-top: 13px;
-}
-
-.ranking-title {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 12px 16px;
-  border: 1px solid #d8e0e1;
-  border-radius: 10px 10px 0 0;
-  background: #fff;
-}
-
-.ranking-title strong {
-  font-size: 14px;
-}
-
-.ranking-title small {
-  font-size: 10px;
-  color: #7d898c;
-}
-
-.ranking-block :deep(.el-table) {
-  border-radius: 0 0 10px 10px;
-}
-
-.ranking-block :deep(.el-table th.el-table__cell) {
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  color: #617175;
-  text-transform: uppercase;
-  background: #edf2f2;
-}
-
 .method-note {
   display: flex;
   align-items: flex-start;
@@ -1506,7 +1342,7 @@ onBeforeUnmount(() => {
 
   .table-head,
   .table-row {
-    grid-template-columns: 0.8fr 1.3fr 1fr 1fr;
+    grid-template-columns: 0.8fr 2fr 0.8fr;
   }
 
   .table-head span:nth-child(3),
@@ -1569,7 +1405,7 @@ onBeforeUnmount(() => {
 
   .table-head,
   .table-row {
-    grid-template-columns: 0.8fr 1.4fr 1fr;
+    grid-template-columns: 0.8fr 2fr;
   }
 
   .table-head span:nth-child(4),

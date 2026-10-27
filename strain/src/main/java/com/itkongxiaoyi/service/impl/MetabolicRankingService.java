@@ -110,10 +110,10 @@ public class MetabolicRankingService {
                 .thenComparing(Comparator.comparingDouble((Community c) -> c.getSolution().getF2()).reversed())
                 .thenComparing(Comparator.comparingDouble((Community c) -> c.getSolution().getF3()).reversed());
         assignRanks(eligibleCommunities, genetic, Community::setGeneticRank);
-        // 3.4 模型排名：MIP总和降序、MRO总和升序；各自转N+1-r积分，相加后再排代谢名次。
+        // 3.4 模型排名：直接按MIP总和降序；MRO名次仅作参考，不参与评分。
         assignRanks(eligibleCommunities, Comparator.comparingDouble(Community::getMipSum).reversed(), Community::setMipRank);
         assignRanks(eligibleCommunities, Comparator.comparingDouble(Community::getMroSum), Community::setMroRank);
-        for (Community c : eligibleCommunities) c.setMetabolicScore(2 * (n + 1) - c.getMipRank() - c.getMroRank());
+        for (Community c : eligibleCommunities) c.setMetabolicScore(c.getMipSum());
         assignRanks(eligibleCommunities, Comparator.comparingDouble(Community::getMetabolicScore).reversed(), Community::setMetabolicRank);
         // 3.5 两阶段等权融合：综合分=(N+1-GA名次)+(N+1-代谢名次)，越高越好。
         for (Community c : eligibleCommunities) {
@@ -131,7 +131,7 @@ public class MetabolicRankingService {
                 .mapToDouble(Pair::getMip).max().orElse(1)));
         boolean imputed = eligibleCommunities.stream().anyMatch(c -> c.getMissingPairCount() > 0);
         output.setStatus(imputed ? "COMPLETE_WITH_IMPUTATION" : output.getExcluded().isEmpty() ? "COMPLETE" : "COMPLETE_WITH_EXCLUSIONS");
-        output.setMessage("Both rankings use exactly the same " + n + " communities. Best rank earns N points; the two rank points are added. Missing scores count as zero and are marked separately; missing MRO may improve the rank. No new simulations are run.");
+        output.setMessage("Both rankings use exactly the same " + n + " communities. Metabolic rank uses MIP sum descending only; MRO is for reference. Genetic and metabolic ranks are converted to N + 1 - rank points and added. Missing scores count as zero and are marked separately; missing MRO does not improve the rank. No new simulations are run.");
         return output;
     }
 
@@ -177,7 +177,7 @@ public class MetabolicRankingService {
             StrainPairMetabolicScore score = scores.get(key(number(sorted.get(i).getNumber()), number(sorted.get(j).getNumber())));
             Pair pair = new Pair(); pair.setNumberA(sorted.get(i).getNumber()); pair.setNumberB(sorted.get(j).getNumber());
             // 分别标记两项缺失：计算值用0，矩阵缺失保留null；对角线同样null但由位置区分。
-            // 前端用白线/浅色0*呈现缺失，真实0仍为有效值；缺失MRO补零可能提高排名。
+            // 前端用白线/浅色0*呈现缺失，真实0仍为有效值；缺失MRO补零不影响代谢排名。
             pair.setMipMissing(score == null || score.getMipScore() == null);
             pair.setMroMissing(score == null || score.getMroScore() == null);
             pair.setMip(pair.isMipMissing() ? 0 : score.getMipScore());

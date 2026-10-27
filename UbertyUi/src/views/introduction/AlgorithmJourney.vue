@@ -102,9 +102,9 @@ const stages = [
           "The table below uses a synthetic pair-score fixture, shared consistently across these example communities.",
       },
       {
-        title: "Rank MIP and MRO separately",
-        text: "Higher total MIP ranks first; lower total MRO ranks first. Convert each rank to points with N + 1 − rank, then add the two point totals. Equal values share average ranks.",
-        result: "Metabolic points = (N + 1 − MIP rank) + (N + 1 − MRO rank).",
+        title: "Rank by MIP sum",
+        text: "Higher total MIP ranks first. MRO is shown for reference and does not contribute to metabolic rank. Equal MIP totals share average ranks.",
+        result: "Metabolic score = MIP sum; rank scores descending.",
       },
       {
         title: "Fuse genetic and metabolic ranks",
@@ -114,7 +114,7 @@ const stages = [
       },
       {
         title: "Return the final order",
-        text: "Sort by combined points and return up to 20 communities. This example has six. Production flags missing pair scores and counts them as zero; missing MRO can therefore improve rank. Invalid identities or scores are excluded before ranking.",
+        text: "Sort by combined points and return up to 20 communities. This example has six. Production flags missing pair scores and counts them as zero; missing MRO does not improve rank. Invalid identities or scores are excluded before ranking.",
         result:
           "These are modeled environmental, functional and metabolic proxies, not experimentally verified community performance.",
       },
@@ -801,22 +801,22 @@ const selectedStrains = (mask) =>
             <div v-else-if="step === 1" class="table-scroll">
               <table>
                 <caption>
-                  Two independent rankings → metabolic points
+                  MIP sum → metabolic rank
                 </caption>
                 <thead>
                   <tr>
                     <th>Community</th>
                     <th>MIP sum ↑</th>
                     <th>MIP rank</th>
-                    <th>MRO sum ↓</th>
-                    <th>MRO rank</th>
-                    <th>Point calculation</th>
+                    <th>MRO sum (reference)</th>
+                    <th>Metabolic rank</th>
+                    <th>Metabolic score</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr
                     v-for="p in [...demo.metabolic].sort(
-                      (a, b) => b.metabolicPoints - a.metabolicPoints
+                      (a, b) => b.metabolicScore - a.metabolicScore
                     )"
                     :key="p.id"
                   >
@@ -824,12 +824,9 @@ const selectedStrains = (mask) =>
                     <td>{{ fmt(p.mip) }}</td>
                     <td>{{ p.mipRank }}</td>
                     <td>{{ fmt(p.mro) }}</td>
-                    <td>{{ p.mroRank }}</td>
+                    <td>{{ p.metabolicRank }}</td>
                     <td>
-                      ({{ demo.metabolic.length + 1 }} − {{ p.mipRank }}) + ({{
-                        demo.metabolic.length + 1
-                      }}
-                      − {{ p.mroRank }}) = <b>{{ p.metabolicPoints }}</b>
+                      MIP sum = <b>{{ fmt(p.metabolicScore) }}</b>
                     </td>
                   </tr>
                 </tbody>
@@ -867,7 +864,7 @@ const selectedStrains = (mask) =>
                 </tbody>
               </table>
               <p class="scene-note">
-                *Points from the metabolic rank, not the raw MIP/MRO point sum
+                *Points from the MIP-based metabolic rank, not the raw MIP sum
                 in the previous step. Genetic ordering uses Pareto front, then
                 F1 → F2 → F3 descending.
               </p>

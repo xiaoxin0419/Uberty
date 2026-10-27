@@ -30,8 +30,9 @@ public class MetabolicRankingResult {
         private int geneticFront;
         private double geneticRank;
         private double mipRank;
+        /** MRO参考名次，不参与代谢或综合评分。 */
         private double mroRank;
-        /** MIP与MRO的名次积分之和，用于确定代谢名次，不是最终综合分。 */
+        /** 代谢分数等于MIP总和，降序确定代谢名次，不是最终综合分。 */
         private double metabolicScore;
         /** 代谢模型排名，平均并列名次可能为小数。 */
         private double metabolicRank;
