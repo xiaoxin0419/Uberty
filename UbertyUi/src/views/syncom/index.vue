@@ -94,6 +94,7 @@ const chooseCommunity = async row => {
 const syncomMembers = computed(() => selectedSolution.value?.members || [])
 const pairwise = computed(() => selectedSolution.value?.pairwise || [])
 const formatObjective = value => value == null ? '--' : Number(value).toFixed(4)
+const formatPgpr = value => value == null || !Number.isFinite(Number(value)) ? '--' : Number(value).toFixed(3)
 
 
 const onProvinceChange = async () => {
@@ -549,7 +550,6 @@ onBeforeUnmount(() => {
             <el-table-column prop="number" label="Strain number" />
             <el-table-column prop="scientificName" label="Scientific name" />
             <el-table-column label="Genus"><template #default="{ row }">{{ genusName(row) }}</template></el-table-column>
-            <el-table-column prop="strength" label="Node strength" sortable><template #default="{ row }">{{ formatObjective(row.strength) }}</template></el-table-column>
           </el-table>
         </section>
         <div v-if="selectedSolution" class="visual-grid">
@@ -562,6 +562,17 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div ref="radarEl" class="chart"></div>
+            <section class="pgpr-details" aria-label="Normalized PGPR by strain">
+              <h4>NORMALIZED PGPR (0-1)</h4>
+              <el-table :data="syncomMembers" size="small">
+                <el-table-column label="Strain" min-width="70">
+                  <template #default="{ row }">{{ row.number || row.id }}</template>
+                </el-table-column>
+                <el-table-column v-for="(label, key) in pgprLabel" :key="key" :label="label" min-width="62" align="right">
+                  <template #default="{ row }">{{ formatPgpr(row.pgprNormalized?.[key]) }}</template>
+                </el-table-column>
+              </el-table>
+            </section>
             <div class="chart-note">
               <el-icon><Check /></el-icon>
               Descriptive profile only; this chart is not a coverage objective or a predicted mixed-culture yield.
@@ -579,6 +590,15 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div ref="networkEl" class="chart"></div>
+            <section v-if="selectedCommunity" class="node-strength-details" aria-label="Node strength by strain">
+              <h4>NODE STRENGTH (MIP SUM)</h4>
+              <el-table :data="selectedCommunity.nodes" size="small">
+                <el-table-column prop="number" label="Strain number" min-width="110" />
+                <el-table-column prop="strength" label="Node strength (MIP sum)" min-width="190" sortable>
+                  <template #default="{ row }">{{ formatObjective(row.strength) }}</template>
+                </el-table-column>
+              </el-table>
+            </section>
             <p class="chart-note">{{ selectedCommunity ? 'Colored edges: MIP > 0; white edges: missing MIP or MRO; width: MIP; node size: strength; color: genus. Model-derived potential, not experimentally verified interactions.' : 'Thicker edges indicate larger Bray-Curtis distance, not verified synergy or competition.' }}</p>
           </article>
 
@@ -1224,6 +1244,10 @@ onBeforeUnmount(() => {
 }
 
 .visual-card {
+  display: grid;
+  grid-template-rows: 48px 420px auto 1fr;
+  gap: 12px;
+  min-width: 0;
   padding: 20px;
   border: 1px solid #d8e0e1;
   border-radius: 11px;
@@ -1261,10 +1285,44 @@ onBeforeUnmount(() => {
 
 .chart {
   width: 100%;
-  height: 340px;
+  height: 420px;
+}
+
+.pgpr-details,
+.node-strength-details {
+  min-width: 0;
+  border: 1px solid #d8e0e1;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.pgpr-details h4,
+.node-strength-details h4 {
+  margin: 0;
+  padding: 12px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #425554;
+  background: #edf2f2;
+}
+
+.pgpr-details :deep(.el-table__cell),
+.node-strength-details :deep(.el-table__cell) {
+  height: 36px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pgpr-details :deep(.cell),
+.node-strength-details :deep(.cell) {
+  padding: 0 8px;
+  white-space: nowrap;
 }
 
 .chart-note {
+  grid-row: 4;
+  margin: 0;
   display: flex;
   align-items: flex-start;
   gap: 7px;
@@ -1411,6 +1469,10 @@ onBeforeUnmount(() => {
   .table-head span:nth-child(4),
   .table-row > span:nth-child(4) {
     display: none;
+  }
+
+  .visual-card {
+    grid-template-rows: auto 300px auto auto;
   }
 
   .chart {
