@@ -1,10 +1,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
+import { queryPageApi } from '@/api/strain'
+import StrainDetails from '@/views/strains/StrainDetails.vue'
 import { cropSalinityEstimate } from './salinityConversion.mjs'
 import { genusName, genusPalette, metabolicNetworkOptions, metabolicHeatmapOptions } from './metabolicCharts.mjs'
 import {
-  ArrowDown,
   Check,
   DataAnalysis,
   MagicStick,
@@ -17,6 +18,28 @@ import {
   fetchSyncomMetaApi,
   recommendSyncomApi
 } from '@/api/syncom'
+
+const strainDialogVisible = ref(false)
+const currentStrain = ref({})
+const loadingStrainId = ref(null)
+const viewStrain = async item => {
+  if (loadingStrainId.value !== null) return
+  loadingStrainId.value = item.id
+  try {
+    const response = await queryPageApi({ strainId: String(item.number), page: 1, pageSize: 100 })
+    const strain = response?.code && response.data?.rows?.find(row => String(row.id) === String(item.id))
+    if (!strain) {
+      ElMessage.error('Strain details are unavailable. The record may have changed.')
+      return
+    }
+    currentStrain.value = strain
+    strainDialogVisible.value = true
+  } catch {
+    ElMessage.error('Failed to load strain details. Please try again.')
+  } finally {
+    loadingStrainId.value = null
+  }
+}
 
 const province = ref('')
 const city = ref('')
@@ -180,19 +203,6 @@ const pgprLabel = {
   iaa: 'IAA',
   eps: 'EPS',
   acc: 'ACC'
-}
-const dominantFunction = (detail) => {
-  const map = {
-    nitrogenFixation: 'Nitrogen fixation',
-    phosphateSolubilization: 'Phosphate solubilization',
-    iaa: 'IAA production',
-    eps: 'EPS production',
-    acc: 'ACC deaminase'
-  }
-  const entries = Object.entries(detail || {})
-  if (!entries.length) return '-'
-  const [key] = entries.sort((a, b) => b[1] - a[1])[0]
-  return map[key] || key
 }
 // Clear both tracked instances and any surviving DOM-bound instance (e.g. after HMR).
 const disposeCharts = () => {
@@ -474,14 +484,13 @@ onBeforeUnmount(() => {
       <section v-if="hasGenerated" class="results-section">
         <div class="result-heading">
           <div>
-            <p>RECOMMENDATION COMPLETE</p>
             <h2>{{ finalCommunities.length ? 'Final Ranked Synthetic Communities' : 'Stage 2 Results · Metabolic Ranking Pending' }}</h2>
             <small>{{ locationLabel }} · mode {{ result.mode }}</small>
           </div>
           <div class="result-score">
             <small>{{ selectedCommunity ? 'Combined rank points' : 'Stage 2 only: minimum Ci' }}</small>
             <strong>{{ formatObjective(selectedCommunity ? selectedCommunity.combinedScore : selectedSolution?.f1) }}</strong>
-            <span>{{ selectedCommunity ? `Both rankings: N = ${metabolicResult.rankedCount}` : 'Metabolic ranking not available' }}</span>
+            <span v-if="!selectedCommunity">Metabolic ranking not available</span>
           </div>
         </div>
 
@@ -512,15 +521,15 @@ onBeforeUnmount(() => {
         <div class="strain-table">
           <div class="table-head">
             <span>Strain ID</span>
-            <span>Genus / Species</span>
-            <span>Primary function</span>
-            <span>Ci</span>
+            <span>Strain Name</span>
+            <span>Strain Details</span>
           </div>
           <div v-for="item in syncomMembers" :key="item.id" class="table-row">
             <strong>{{ item.number }}</strong>
             <em>{{ item.scientificName }}</em>
-            <span>{{ dominantFunction(item.pgprNormalized) }}</span>
-            <span>{{ formatObjective(item.closeness) }}</span>
+            <span><el-button link type="primary" :loading="loadingStrainId === item.id"
+              :disabled="loadingStrainId !== null && loadingStrainId !== item.id"
+              @click="viewStrain(item)">View</el-button></span>
           </div>
           <div v-if="syncomMembers.length === 0" class="empty-result">
             {{ result.optimizationMessage }}
@@ -591,10 +600,10 @@ onBeforeUnmount(() => {
             </div>
             <div ref="networkEl" class="chart"></div>
             <section v-if="selectedCommunity" class="node-strength-details" aria-label="Node strength by strain">
-              <h4>NODE STRENGTH (MIP SUM)</h4>
+              <h4>NODE STRENGTH</h4>
               <el-table :data="selectedCommunity.nodes" size="small">
                 <el-table-column prop="number" label="Strain number" min-width="110" />
-                <el-table-column prop="strength" label="Node strength (MIP sum)" min-width="190" sortable>
+                <el-table-column prop="strength" label="Node strength" min-width="190" sortable>
                   <template #default="{ row }">{{ formatObjective(row.strength) }}</template>
                 </el-table-column>
               </el-table>
@@ -604,29 +613,10 @@ onBeforeUnmount(() => {
 
         </div>
 
-        <div class="method-note">
-          <el-icon><ArrowDown /></el-icon>
-          <div>
-            <strong>How this recommendation was selected</strong>
-            <p>
-              NSGA-II maximizes minimum Ci (F1), mean Bray-Curtis distance (F2), and mean generalized
-              Jaccard distance (F3). Selection uses Pareto rank and crowding distance, with two-point
-              crossover and one selected/unselected swap per mutation event. Every community contains five distinct strains.
-              Complete nonnegative PGPR data are required. Constant columns are omitted; two zero vectors have distance zero.
-              Pools with at most 80 combinations use exact enumeration. Larger pools run 500 generations.
-              The final survivor cohort is then evaluated using all ten database MIP/MRO pairs per community.
-              Missing scores count as zero in both rankings, which use the same N; invalid identities or scores are excluded.
-              Metabolic rank is determined directly by MIP sum descending; MRO is shown for reference only.
-              Genetic and metabolic scoring ranks use average ranks for ties; their rank points are added for the final ordering.
-              Final ranks are consecutive integers from 1 to N. Equal total points are ordered by metabolic rank,
-              then genetic order, then community key.
-              These are environmental and functional proxies, not survival probabilities or experimentally verified interactions.
-            </p>
-          </div>
-        </div>
         </section>
       </section>
     </section>
+    <StrainDetails v-model="strainDialogVisible" :strain="currentStrain" />
   </div>
 </template>
 
@@ -1160,7 +1150,7 @@ onBeforeUnmount(() => {
 .table-head,
 .table-row {
   display: grid;
-  grid-template-columns: 0.7fr 2fr 1.5fr 0.7fr;
+  grid-template-columns: 0.7fr 2fr minmax(100px, 0.8fr);
   align-items: center;
   gap: 13px;
   min-height: 46px;
@@ -1365,34 +1355,6 @@ onBeforeUnmount(() => {
 .network-legend .competitive { border-color: #d08a38; border-top-style: dashed; }
 .network-legend .antagonistic { border-color: #c0553f; border-top-width: 3px; }
 
-.method-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px 18px;
-  margin-top: 13px;
-  border: 1px solid #d4dfdf;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.78);
-}
-
-.method-note > .el-icon {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: #3a7e76;
-}
-
-.method-note strong {
-  font-size: 12px;
-}
-
-.method-note p {
-  margin: 5px 0 0;
-  font-size: 10px;
-  line-height: 1.5;
-  color: #778487;
-}
-
 @media (max-width: 900px) {
   .visual-grid {
     grid-template-columns: 1fr;
@@ -1403,10 +1365,6 @@ onBeforeUnmount(() => {
     grid-template-columns: 0.8fr 2fr 0.8fr;
   }
 
-  .table-head span:nth-child(3),
-  .table-row > span:nth-child(3) {
-    display: none;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1463,13 +1421,9 @@ onBeforeUnmount(() => {
 
   .table-head,
   .table-row {
-    grid-template-columns: 0.8fr 2fr;
+    grid-template-columns: 0.7fr 1.5fr minmax(90px, 0.8fr);
   }
 
-  .table-head span:nth-child(4),
-  .table-row > span:nth-child(4) {
-    display: none;
-  }
 
   .visual-card {
     grid-template-rows: auto 300px auto auto;
