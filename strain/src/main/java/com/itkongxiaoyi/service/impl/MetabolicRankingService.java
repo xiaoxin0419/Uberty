@@ -12,7 +12,7 @@ import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
- * 第三阶段：读取已有代谢评分 → 同样本双排名 → 综合Top20 → 网络/热图数据。
+ * 第三阶段：读取已有代谢评分 → 同样本双排名 → 综合Top10 → 网络/热图数据。
  * 不运行蛋白注释或代谢模型重建；数据来自 strain_pair_metabolic_scores。
  * 菌对外键语义是菌株 number，而非主键id；缺失评分按0参与排名，并单独标记。
  */
@@ -42,7 +42,7 @@ public class MetabolicRankingService {
         }
     }
 
-    /** 排名主流程：先确定共同参赛群落，再做全部排名，最后截取展示的20个。 */
+    /** 排名主流程：先确定共同参赛群落，再做全部排名，最后截取展示的10个。 */
     MetabolicRankingResult rank(List<ParetoSolution> finalists) {
         MetabolicRankingResult output = new MetabolicRankingResult();
         output.setSubmittedCount(finalists.size());
@@ -125,8 +125,8 @@ public class MetabolicRankingService {
                 .thenComparingDouble(Community::getMetabolicRank).thenComparing(genetic)
                 .thenComparing(c -> c.getSolution().getKey()));
         for (int i = 0; i < n; i++) eligibleCommunities.get(i).setFinalRank(i + 1);
-        // 3.6 排完全部N个并赋予连续整数名次后，才取Top20。
-        output.setTopCommunities(new ArrayList<>(eligibleCommunities.subList(0, Math.min(20, n))));
+        // 3.6 排完全部N个并赋予连续整数名次后，才取Top10。
+        output.setTopCommunities(new ArrayList<>(eligibleCommunities.subList(0, Math.min(10, n))));
         output.setMipColorMax(Math.max(1, output.getTopCommunities().stream().flatMap(c -> c.getPairs().stream())
                 .mapToDouble(Pair::getMip).max().orElse(1)));
         boolean imputed = eligibleCommunities.stream().anyMatch(c -> c.getMissingPairCount() > 0);

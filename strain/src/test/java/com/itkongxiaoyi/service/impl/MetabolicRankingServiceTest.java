@@ -146,15 +146,15 @@ class MetabolicRankingServiceTest {
     }
 
     @Test
-    void ranksBeforeTakingTopTwenty() {
+    void ranksBeforeTakingTopTen() {
         List<ParetoSolution> solutions=new ArrayList<>(); List<StrainPairMetabolicScore> rows=new ArrayList<>();
         for(int i=0;i<21;i++) {
             ParetoSolution s=solution(1-i*.01,i*5+1,i*5+2,i*5+3,i*5+4,i*5+5);
             solutions.add(s); rows.addAll(pairs(s,1,.2));
         }
         when(mapper.findWithinNumbers(anyList())).thenReturn(rows);
-        var result=service.rank(solutions); assertEquals(21,result.getRankedCount()); assertEquals(20,result.getTopCommunities().size());
-        assertEquals(java.util.stream.IntStream.rangeClosed(1,20).boxed().toList(),
+        var result=service.rank(solutions); assertEquals(21,result.getRankedCount()); assertEquals(10,result.getTopCommunities().size());
+        assertEquals(java.util.stream.IntStream.rangeClosed(1,10).boxed().toList(),
                 result.getTopCommunities().stream().map(MetabolicRankingResult.Community::getFinalRank).toList());
         assertEquals(21,result.getTopCommunities().get(0).getGeneticRankPoints());
         assertEquals(11,result.getTopCommunities().get(0).getMetabolicRankPoints());

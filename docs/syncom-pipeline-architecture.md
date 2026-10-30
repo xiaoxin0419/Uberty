@@ -12,7 +12,7 @@
 | 总编排 | service/impl/SynComServiceImpl.java：recommend | 环境输入→三个阶段→SynComResult |
 | 阶段1数学算法 | service/impl/EnvironmentTopsis.java：validRange、membership、evaluate | 生长参数→隶属度→权重、Ci |
 | 阶段2群落优化 | service/impl/SynComNsga2.java：optimize | 单菌Top20→五株群落、最终存活种群 |
-| 阶段3代谢复评 | service/impl/MetabolicRankingService.java：attach、rank、community | 存活群落及菌对评分→综合Top20、网络/热图数据 |
+| 阶段3代谢复评 | service/impl/MetabolicRankingService.java：attach、rank、community | 存活群落及菌对评分→综合Top10、网络/热图数据 |
 | 代谢数据读取 | mapper/StrainPairMetabolicMapper.java | 按number批量查菌对 |
 | 总返回结构 | entity/SynComResult.java | 单菌、优化状态、群落、第三阶段结果 |
 | 第三阶段结构 | entity/MetabolicRankingResult.java | Community排名、Node节点、Pair菌对、矩阵 |
@@ -30,7 +30,7 @@ flowchart TD
     G --> H[MetabolicRankingService]
     I[菌对评分表 按number读取] --> H
     H --> J[相同样本 双排名积分相加]
-    J --> K[综合Top20及网络热图数据]
+    J --> K[综合Top10及网络热图数据]
     K --> L[前端默认第一名 点击切换]
 ```
 
