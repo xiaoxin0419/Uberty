@@ -13,8 +13,6 @@ import {
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import {
-  fetchCitiesApi,
-  fetchSoilTypesApi,
   fetchSyncomMetaApi,
   recommendSyncomApi
 } from '@/api/syncom'
@@ -41,9 +39,6 @@ const viewStrain = async item => {
   }
 }
 
-const province = ref('')
-const city = ref('')
-const soilType = ref('')
 const crop = ref('')
 const ph = ref(null)
 const salinity = ref(null)
@@ -52,7 +47,7 @@ const hasGenerated = ref(false)
 const detailsVisible = ref(false)
 const detailsEl = ref()
 const result = ref(null)
-const activePanels = ref(['location', 'crop', 'soil'])
+const activePanels = ref(['crop', 'environment'])
 const radarEl = ref()
 const networkEl = ref()
 const mipHeatmapEl = ref()
@@ -64,32 +59,18 @@ let networkChart
 
 const nodeColors = ['#2d7580', '#4e998b', '#b8756a', '#8e708e', '#b45f5c']
 
-// ---- 级联元数据（来自后端 /api/syncom/meta，soil_properties_info / crop_tolerance_info） ----
-const meta = ref({ provinces: [], crops: [] })
-const provinces = computed(() => meta.value.provinces || [])
-const cities = ref([])
-/** 当前省份+城市下的土壤类型（含默认 pH 区间） */
-const soilTypes = ref([])
+// ---- 元数据（来自后端 /api/syncom/meta） ----
+const meta = ref({ crops: [] })
 /** 作物列表：{ cropName, salinityThresholdRaw, ... } */
 const cropOptions = computed(() => meta.value.crops || [])
 
-const selectedSoil = computed(() =>
-  soilTypes.value.find((s) => s.soilTypeName === soilType.value) || null
-)
 const selectedCrop = computed(() =>
   cropOptions.value.find((c) => c.cropName === crop.value) || null
 )
-/** 当前所选土壤的默认 pH 区间，展示用 */
-const regionPhRange = computed(() => selectedSoil.value?.defaultPhRange || '—')
-
-const locationLabel = computed(() => {
-  const parts = [province.value, city.value].filter(Boolean)
-  return parts.length ? parts.join(' › ') : '—'
-})
 
 const inputMode = computed(() => {
   if (result.value) {
-    return 'Region + soil environment + crop'
+    return 'Crop + growth conditions'
   }
   return 'Waiting for input…'
 })
@@ -120,53 +101,7 @@ const formatObjective = value => value == null ? '--' : Number(value).toFixed(4)
 const formatPgpr = value => value == null || !Number.isFinite(Number(value)) ? '--' : Number(value).toFixed(3)
 
 
-const onProvinceChange = async () => {
-  city.value = ''
-  soilType.value = ''
-  soilTypes.value = []
-  cities.value = []
-  if (!province.value) return
-  try {
-    const res = await fetchCitiesApi(province.value)
-    if (res && res.code) {
-      cities.value = res.data || []
-    }
-  } catch (err) {
-    console.error('[syncom] fetch cities failed', err)
-  }
-}
-
-const onCityChange = async () => {
-  soilType.value = ''
-  soilTypes.value = []
-  if (!province.value || !city.value) return
-  try {
-    const res = await fetchSoilTypesApi(province.value, city.value)
-    if (res && res.code) {
-      soilTypes.value = res.data || []
-      if (soilTypes.value.length) {
-        const first = soilTypes.value[0]
-        soilType.value = first.soilTypeName
-        if (first.phMin != null && first.phMax != null) {
-          const mid = (Number(first.phMin) + Number(first.phMax)) / 2
-          ph.value = Math.round(mid * 10) / 10
-        }
-      }
-    }
-  } catch (err) {
-    console.error('[syncom] fetch soil types failed', err)
-  }
-}
-
-const onSoilTypeChange = () => {
-  const s = selectedSoil.value
-  if (s && s.phMin != null && s.phMax != null) {
-    const mid = (Number(s.phMin) + Number(s.phMax)) / 2
-    ph.value = Math.round(mid * 10) / 10
-  }
-}
-
-// Crop EC thresholds provide an editable scenario estimate, not a soil measurement.
+// Crop EC thresholds provide an editable scenario estimate, not a salinity measurement.
 const cropEstimate = computed(() => cropSalinityEstimate(selectedCrop.value))
 const cropThresholdLabel = computed(() => cropEstimate.value?.label || selectedCrop.value?.salinityThresholdRaw || '--')
 const autoSalinity = ref(null)
@@ -179,7 +114,7 @@ const onCropChange = () => {
   } else {
     if (isAutoSalinity.value) salinity.value = null
     autoSalinity.value = null
-    if (selectedCrop.value) ElMessage.info('No numeric crop threshold available. Please enter soil salinity in % (w/v).')
+    if (selectedCrop.value) ElMessage.info('No numeric crop threshold available. Please enter salinity in % (w/v).')
   }
 }
 
@@ -187,7 +122,7 @@ const loadMeta = async () => {
   try {
     const res = await fetchSyncomMetaApi()
     if (res && res.code) {
-      meta.value = res.data || { provinces: [], crops: [] }
+      meta.value = res.data || { crops: [] }
     } else {
       ElMessage.error('Failed to load meta')
     }
@@ -276,11 +211,11 @@ watch(
 const generateSyncom = async () => {
   // Both targets are required; salinity uses % (w/v).
   if (salinity.value === null || salinity.value === undefined || Number.isNaN(Number(salinity.value))) {
-    ElMessage.warning('Soil salinity in % (w/v) is required')
+    ElMessage.warning('Salinity in % (w/v) is required')
     return
   }
   if (ph.value === null || ph.value === undefined || Number.isNaN(Number(ph.value))) {
-    ElMessage.warning('Soil pH is required for Gaussian EWM-TOPSIS ranking')
+    ElMessage.warning('pH is required for Gaussian EWM-TOPSIS ranking')
     return
   }
   detailsVisible.value = false
@@ -288,9 +223,6 @@ const generateSyncom = async () => {
   generating.value = true
   try {
     const res = await recommendSyncomApi({
-      province: province.value,
-      city: city.value,
-      soilType: soilType.value,
       crop: crop.value,
       ph: ph.value,
       salinity: salinity.value
@@ -359,31 +291,9 @@ onBeforeUnmount(() => {
       </div>
 
       <el-collapse v-model="activePanels" class="design-form">
-        <el-collapse-item name="location">
-          <template #title>
-            <span class="step-number">01</span>
-            <span class="step-title">Select Region</span>
-            <span class="step-summary">{{ locationLabel }}</span>
-          </template>
-          <div class="field-grid">
-            <label>
-              <span>Province</span>
-              <el-select v-model="province" filterable @change="onProvinceChange">
-                <el-option v-for="item in provinces" :key="item" :label="item" :value="item" />
-              </el-select>
-            </label>
-            <label>
-              <span>City</span>
-              <el-select v-model="city" filterable @change="onCityChange">
-                <el-option v-for="item in cities" :key="item" :label="item" :value="item" />
-              </el-select>
-            </label>
-          </div>
-        </el-collapse-item>
-
         <el-collapse-item name="crop">
           <template #title>
-            <span class="step-number">02</span>
+            <span class="step-number">01</span>
             <span class="step-title">Select Crop</span>
             <span class="step-summary">{{ crop || '—' }} · threshold {{ selectedCrop?.salinityThresholdRaw ?? '—' }} dS/m</span>
           </template>
@@ -407,30 +317,18 @@ onBeforeUnmount(() => {
           </div>
         </el-collapse-item>
 
-        <el-collapse-item name="soil">
+        <el-collapse-item name="environment">
           <template #title>
-            <span class="step-number">03</span>
-            <span class="step-title">Define Soil Environment</span>
-            <span class="step-summary">{{ soilType || '—' }} · pH {{ regionPhRange }}</span>
+            <span class="step-number">02</span>
+            <span class="step-title">Define Growth Conditions</span>
+            <span class="step-summary">pH {{ ph ?? '—' }} · salinity {{ salinity ?? '—' }} %</span>
           </template>
-          <div class="field-grid soil-grid">
-            <label class="wide-field">
-              <span>Soil type</span>
-              <el-select v-model="soilType" @change="onSoilTypeChange">
-                <el-option
-                  v-for="item in soilTypes"
-                  :key="item.soilTypeName"
-                  :label="item.soilTypeName"
-                  :value="item.soilTypeName"
-                />
-              </el-select>
-            </label>
-
+          <div class="field-grid environment-grid">
             <div class="parameter-card">
               <div class="parameter-head">
                 <div>
-                  <strong>Soil pH <span class="required-mark">*</span></strong>
-                  <small>Required; defaulted from region soil profile if available</small>
+                  <strong>pH <span class="required-mark">*</span></strong>
+                  <small>Required for Gaussian EWM-TOPSIS ranking</small>
                 </div>
               </div>
               <div class="parameter-control">
@@ -451,7 +349,7 @@ onBeforeUnmount(() => {
             <div class="parameter-card">
               <div class="parameter-head">
                 <div>
-                  <strong>Soil salinity (% w/v) <span class="required-mark">*</span></strong>
+                  <strong>Salinity (% w/v) <span class="required-mark">*</span></strong>
                   <small>Salinity threshold · Unit: % (w/v) · Editable.</small>
                 </div>
               </div>
@@ -485,7 +383,7 @@ onBeforeUnmount(() => {
         <div class="result-heading">
           <div>
             <h2>{{ finalCommunities.length ? 'Final Ranked Synthetic Communities' : 'Stage 2 Results · Metabolic Ranking Pending' }}</h2>
-            <small>{{ locationLabel }} · mode {{ result.mode }}</small>
+            <small>mode {{ result.mode }}</small>
           </div>
           <div class="result-score">
             <small>{{ selectedCommunity ? 'Combined rank points' : 'Stage 2 only: minimum Ci' }}</small>
@@ -859,14 +757,6 @@ onBeforeUnmount(() => {
   min-height: 40px;
   border-radius: 7px;
   box-shadow: 0 0 0 1px #cbd6d8 inset;
-}
-
-.soil-grid {
-  grid-template-columns: 1fr 1fr;
-}
-
-.wide-field {
-  grid-column: 1 / -1;
 }
 
 .parameter-card {
@@ -1397,7 +1287,6 @@ onBeforeUnmount(() => {
   }
 
   .field-grid,
-  .soil-grid,
   .crop-row {
     grid-template-columns: 1fr;
   }

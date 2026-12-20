@@ -4,7 +4,6 @@ import * as echarts from "echarts";
 import {
   groupCounts,
   validRange,
-  phDistribution,
   barOptions,
   donutOptions,
   filterRecords,
@@ -102,31 +101,10 @@ test("malformed successful responses are rejected before rendering", () => {
     { ...empty, genus: [{ name: "A", value: -1 }] },
   ])
     assert.equal(isTaxonomyData(data), false);
-  assert.ok(isEnvironmentCatalog({ crops: [], soils: [] }));
-  assert.ok(
-    isEnvironmentCatalog({ crops: [{ saltTolerance: null }], soils: [{}] })
-  );
-  for (const data of [
-    null,
-    {},
-    { crops: [], soils: [null] },
-    { crops: "invalid", soils: [] },
-  ])
+  assert.ok(isEnvironmentCatalog({ crops: [] }));
+  assert.ok(isEnvironmentCatalog({ crops: [{ saltTolerance: null }] }));
+  for (const data of [null, {}, { crops: [null] }, { crops: "invalid" }])
     assert.equal(isEnvironmentCatalog(data), false);
-});
-test("pH bins retain missing data and classify boundary midpoints consistently", () => {
-  const rows = [
-    [4, 5],
-    [6, 7],
-    [7, 8],
-    [8, 9],
-    [null, null],
-    [9, 2],
-  ].map(([phMin, phMax]) => ({ phMin, phMax }));
-  assert.deepEqual(
-    phDistribution(rows).map((i) => i.value),
-    [1, 2, 1, 2]
-  );
 });
 test("chart options render empty and populated data with independent scales", () => {
   for (const items of [

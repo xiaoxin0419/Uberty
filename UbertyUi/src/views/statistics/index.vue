@@ -11,7 +11,6 @@ import StatisticsChart from "./components/StatisticsChart.vue";
 import {
   groupCounts,
   validRange,
-  phDistribution,
   barOptions,
   donutOptions,
   filterRecords,
@@ -21,55 +20,42 @@ import {
 
 const active = ref("strains");
 const taxonomy = ref({}),
-  catalog = ref({ crops: [], soils: [] });
+  catalog = ref({ crops: [] });
 const taxonomyLoading = ref(false),
   environmentLoading = ref(false);
 const taxonomyError = ref(""),
   environmentError = ref("");
 const keyword = ref(""),
-  province = ref(""),
   page = ref(1);
 const crops = computed(() => catalog.value.crops || []);
-const soils = computed(() => catalog.value.soils || []);
-const provinceItems = computed(() => groupCounts(soils.value, "province"));
 const validCropCount = computed(
   () =>
     crops.value.filter((c) =>
       validRange(c.salinityThresholdMin, c.salinityThresholdMax)
     ).length
 );
-const validSoilCount = computed(
-  () => soils.value.filter((s) => validRange(s.phMin, s.phMax, 14)).length
+const filtered = computed(() =>
+  filterRecords(
+    crops.value,
+    [
+      "cropName",
+      "scientificName",
+      "cropType",
+      "usagePurpose",
+      "saltTolerance",
+      "droughtHeatTol",
+    ],
+    keyword.value
+  )
 );
-const filtered = computed(() => {
-  const source = active.value === "crops" ? crops.value : soils.value;
-  const keys =
-    active.value === "crops"
-      ? [
-          "cropName",
-          "scientificName",
-          "cropType",
-          "usagePurpose",
-          "saltTolerance",
-          "droughtHeatTol",
-        ]
-      : ["province", "city", "soilTypeName", "landUse"];
-  return filterRecords(
-    source,
-    keys,
-    keyword.value,
-    active.value === "soils" ? province.value : ""
-  );
-});
 const visibleRows = computed(() =>
   filtered.value.slice((page.value - 1) * 10, page.value * 10)
 );
-watch([active, keyword, province], () => {
+watch([active, keyword], () => {
   page.value = 1;
 });
 watch(active, () => {
   keyword.value = "";
-  province.value = "";
 });
 watch(
   () => filtered.value.length,
@@ -112,10 +98,10 @@ async function loadEnvironment() {
     const r = await getEnvironmentCatalogApi();
     if (r?.code !== 1 || !isEnvironmentCatalog(r.data))
       throw new Error("Invalid environment response");
-    catalog.value = r.data;
+    catalog.value = { crops: r.data.crops };
   } catch {
     environmentError.value =
-      "Crop and soil records could not be loaded. Check the statistics service and retry.";
+      "Crop records could not be loaded. Check the statistics service and retry.";
   } finally {
     environmentLoading.value = false;
   }
@@ -132,10 +118,7 @@ onMounted(() => {
       <div>
         <span class="eyebrow">UBERTY / DATA EXPLORER</span>
         <h1>A living library,<br /><em>in perspective.</em></h1>
-        <p>
-          Explore microbial diversity, crop resilience and the soils that
-          connect them.
-        </p>
+        <p>Explore microbial diversity and crop resilience in one place.</p>
       </div>
       <div class="hero-mark" aria-hidden="true">
         <span class="orbit orbit-one"></span
@@ -143,7 +126,7 @@ onMounted(() => {
         ><span class="orbit orbit-three"></span
         ><span class="seed seed-one"></span><span class="seed seed-two"></span
         ><span class="seed seed-three"></span
-        ><small>STRAINS / CROPS / SOILS</small>
+        ><small>STRAINS / CROPS</small>
       </div>
     </header>
     <div class="overview-grid">
@@ -176,29 +159,12 @@ onMounted(() => {
           <span aria-hidden="true">↗</span></small
         >
       </button>
-      <button
-        :class="['overview-card', { selected: active === 'soils' }]"
-        @click="active = 'soils'"
-      >
-        <span class="overview-index">03 / SOIL ENVIRONMENTS</span>
-        <div>
-          <strong>{{
-            environmentError || environmentLoading ? "--" : fmt(soils.length)
-          }}</strong
-          ><span>soil records</span>
-        </div>
-        <small
-          >Regional profiles &amp; pH ranges
-          <span aria-hidden="true">↗</span></small
-        >
-      </button>
     </div>
     <nav class="view-tabs" aria-label="Statistics datasets">
       <button
         v-for="tab in [
           { key: 'strains', label: 'Microbial diversity' },
           { key: 'crops', label: 'Crop resilience' },
-          { key: 'soils', label: 'Soil environments' },
         ]"
         :key="tab.key"
         :aria-pressed="active === tab.key"
@@ -214,7 +180,7 @@ onMounted(() => {
       </div>
       <TaxonomyDashboard v-else-if="!taxonomyLoading" :data="taxonomy" />
     </section>
-    <section v-else v-loading="environmentLoading">
+    <section v-if="active === 'crops'" v-loading="environmentLoading">
       <div class="error-box" role="alert" v-if="environmentError">
         {{ environmentError }}
         <el-button @click="loadEnvironment">Retry</el-button>
@@ -222,28 +188,17 @@ onMounted(() => {
       <template v-else-if="!environmentLoading">
         <div class="section-intro">
           <div>
-            <h2>
-              {{
-                active === "crops"
-                  ? "Adaptation, across the crop library"
-                  : "A closer look at soil environments"
-              }}
-            </h2>
+            <h2>Adaptation, across the crop library</h2>
             <p>
-              {{
-                active === "crops"
-                  ? "Compare recorded tolerance categories and explore each crop profile."
-                  : "Explore regional coverage, land use and recorded soil pH ranges."
-              }}
+              Compare recorded tolerance categories and explore each crop profile.
             </p>
           </div>
           <span class="pill"
-            >{{ active === "crops" ? validCropCount : validSoilCount }} /
-            {{ active === "crops" ? crops.length : soils.length }} valid numeric
-            {{ active === "crops" ? "thresholds" : "pH ranges" }}</span
+            >{{ validCropCount }} / {{ crops.length }} valid numeric
+            thresholds</span
           >
         </div>
-        <div v-if="active === 'crops'" class="chart-pair">
+        <div class="chart-pair">
           <article class="data-card">
             <div class="card-heading">
               <div>
@@ -285,83 +240,24 @@ onMounted(() => {
             </p>
           </article>
         </div>
-        <div v-else class="chart-pair">
-          <article class="data-card">
-            <div class="card-heading">
-              <div>
-                <span class="eyebrow">REGIONAL COVERAGE</span>
-                <h3>Soil records by province</h3>
-              </div>
-              <span class="pill">Top 10</span>
-            </div>
-            <StatisticsChart
-              v-if="soils.length"
-              :option="barOptions(provinceItems.slice(0, 10), '#6685a0')"
-              label="Soil record counts by province"
-            /><el-empty v-else description="No soil records" />
-            <p class="footnote">
-              Database coverage by record count, not land area or sampling
-              density.
-            </p>
-          </article>
-          <article class="data-card">
-            <div class="card-heading">
-              <div>
-                <span class="eyebrow">SOIL CHEMISTRY</span>
-                <h3>pH range profile</h3>
-              </div>
-            </div>
-            <StatisticsChart
-              v-if="soils.length"
-              :option="donutOptions(phDistribution(soils))"
-              label="Soil pH midpoint categories including missing values"
-            /><el-empty v-else description="No soil records" />
-            <p class="footnote">
-              Grouped by the midpoint of each recorded range: below 6.5,
-              6.5–7.5, above 7.5. Missing or invalid ranges are separate.
-            </p>
-          </article>
-        </div>
         <article class="data-card table-card">
           <div class="card-heading record-heading">
             <div>
-              <h3>
-                {{
-                  active === "crops"
-                    ? "Crop profiles"
-                    : "Regional soil profiles"
-                }}
-              </h3>
+              <h3>Crop profiles</h3>
               <p class="muted">
                 Charts show all records; the filters below apply to this table.
               </p>
             </div>
             <div class="record-tools">
-              <el-select
-                v-if="active === 'soils'"
-                v-model="province"
-                placeholder="All provinces"
-                clearable
-                aria-label="Filter province"
-                ><el-option
-                  v-for="item in provinceItems"
-                  :key="item.name"
-                  :label="item.name"
-                  :value="item.name" /></el-select
-              ><el-input
+              <el-input
                 v-model="keyword"
                 clearable
-                :placeholder="
-                  active === 'crops'
-                    ? 'Find a crop, use or tolerance...'
-                    : 'Find a soil, city or land use...'
-                "
+                placeholder="Find a crop, use or tolerance..."
                 aria-label="Filter records"
               />
             </div>
           </div>
           <el-table
-            v-if="active === 'crops'"
             :data="visibleRows"
             row-key="id"
             stripe
@@ -397,32 +293,6 @@ onMounted(() => {
               label="Drought / heat"
               min-width="140"
           /></el-table>
-          <el-table v-else :data="visibleRows" row-key="id" stripe
-            ><el-table-column
-              prop="province"
-              label="Province"
-              min-width="120" /><el-table-column
-              prop="city"
-              label="City"
-              min-width="120" /><el-table-column
-              prop="soilTypeName"
-              label="Soil type"
-              min-width="180" /><el-table-column
-              prop="landUse"
-              label="Land use"
-              min-width="180" /><el-table-column
-              label="Recorded pH range"
-              min-width="150"
-              ><template #default="{ row }"
-                ><span class="range-value">{{
-                  rangeText(row.defaultPhRange, row.phMin, row.phMax, 14)
-                }}</span></template
-              ></el-table-column
-            ><el-table-column
-              prop="regionCode"
-              label="Region code"
-              min-width="120"
-          /></el-table>
           <div class="table-footer">
             <span>{{ filtered.length.toLocaleString() }} matching records</span
             ><el-pagination
@@ -438,8 +308,7 @@ onMounted(() => {
       </template>
     </section>
     <footer class="source-note">
-      SOURCE / microbial_strains_pro · crop_tolerance_info ·
-      soil_properties_info<span
+      SOURCE / microbial_strains_pro · crop_tolerance_info<span
         >Counts represent stored records. Missing measurements are never treated
         as zero.</span
       >
@@ -556,7 +425,7 @@ onMounted(() => {
 }
 .overview-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 16px;
   margin: 20px 0 26px;
 }
@@ -703,10 +572,6 @@ onMounted(() => {
   gap: 10px;
   max-width: 500px;
   width: 48%;
-}
-.record-tools .el-select {
-  width: 160px;
-  flex-shrink: 0;
 }
 .statistics-page .table-footer {
   display: flex;

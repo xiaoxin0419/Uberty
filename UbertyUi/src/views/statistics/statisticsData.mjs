@@ -1,4 +1,4 @@
-// All distributions count database records, not land area or inferred biological abundance.
+// All distributions count database records, not inferred biological abundance.
 export const palette = [
   "#287d72",
   "#77a797",
@@ -38,9 +38,8 @@ export function isTaxonomyData(data) {
 export function isEnvironmentCatalog(data) {
   return (
     isRecord(data) &&
-    ["crops", "soils"].every(
-      (key) => Array.isArray(data[key]) && data[key].every(isRecord)
-    )
+    Array.isArray(data.crops) &&
+    data.crops.every(isRecord)
   );
 }
 
@@ -100,24 +99,6 @@ export function validRange(min, max, ceiling = Infinity) {
     high <= ceiling
     ? [low, high]
     : null;
-}
-export function phDistribution(soils) {
-  const values = [0, 0, 0, 0];
-  for (const soil of soils) {
-    const range = validRange(soil.phMin, soil.phMax, 14);
-    if (!range) {
-      values[3]++;
-      continue;
-    }
-    const mid = (range[0] + range[1]) / 2;
-    values[mid < 6.5 ? 0 : mid <= 7.5 ? 1 : 2]++;
-  }
-  return [
-    "Acidic (<6.5)",
-    "Near neutral (6.5–7.5)",
-    "Alkaline (>7.5)",
-    "Missing / invalid",
-  ].map((name, i) => ({ name, value: values[i] }));
 }
 export function barOptions(items, color = palette[0]) {
   return {
