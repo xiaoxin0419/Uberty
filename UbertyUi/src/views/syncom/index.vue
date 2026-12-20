@@ -8,6 +8,7 @@ import { genusName, genusPalette, metabolicNetworkOptions, metabolicHeatmapOptio
 import {
   Check,
   DataAnalysis,
+  Download,
   MagicStick,
   Setting
 } from '@element-plus/icons-vue'
@@ -272,13 +273,24 @@ onBeforeUnmount(() => {
 
     <section class="portal">
       <header class="portal-heading">
-        <div class="heading-icon">
-          <el-icon><DataAnalysis /></el-icon>
+        <div class="heading-main">
+          <div class="heading-icon">
+            <el-icon><DataAnalysis /></el-icon>
+          </div>
+          <div>
+            <p>UBERTY SYNTHETIC MICROBIOME</p>
+            <h1>Synthetic Microbial Community Design Portal</h1>
+          </div>
         </div>
-        <div>
-          <p>UBERTY SYNTHETIC MICROBIOME</p>
-          <h1>Synthetic Microbial Community Design Portal</h1>
-        </div>
+        <a
+          class="download-button"
+          href="/MicroBiome-Builder-package.zip"
+          download="MicroBiome-Builder-package.zip"
+          aria-label="Download MicroBiome Builder package"
+        >
+          <el-icon><Download /></el-icon>
+          <span>DOWNLOAD PACKAGE</span>
+        </a>
       </header>
 
       <div class="mode-strip">
@@ -586,12 +598,19 @@ onBeforeUnmount(() => {
 }
 
 .portal-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr max-content 1fr;
   align-items: center;
-  justify-content: center;
   gap: 18px;
   margin-bottom: 27px;
   text-align: left;
+}
+
+.heading-main {
+  display: flex;
+  grid-column: 2;
+  align-items: center;
+  gap: 18px;
 }
 
 .heading-icon {
@@ -623,6 +642,7 @@ onBeforeUnmount(() => {
   font-size: clamp(27px, 3vw, 40px);
   line-height: 1.15;
   letter-spacing: -0.035em;
+  white-space: nowrap;
 }
 
 .portal-heading span {
@@ -630,6 +650,42 @@ onBeforeUnmount(() => {
   margin-top: 7px;
   font-size: 14px;
   color: var(--muted);
+}
+
+.download-button {
+  display: inline-flex;
+  grid-column: 3;
+  justify-self: end;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid #4f9a91;
+  border-radius: 9px;
+  color: #2c6e68;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.download-button:hover,
+.download-button:focus-visible {
+  background: #e7f2ef;
+  box-shadow: 0 4px 12px rgba(44, 110, 104, 0.16);
+}
+
+.download-button span {
+  display: inline;
+  margin: 0;
+  font-size: 11px;
+  color: inherit;
+}
+
+.download-button .el-icon {
+  font-size: 17px;
 }
 
 .mode-strip {
@@ -1263,15 +1319,23 @@ onBeforeUnmount(() => {
   }
 
   .portal-heading {
+    display: flex;
     align-items: flex-start;
+    flex-wrap: wrap;
   }
 
   .heading-icon {
     display: none;
   }
 
+  .download-button {
+    justify-self: auto;
+    margin-top: 4px;
+  }
+
   .portal-heading h1 {
     font-size: 26px;
+    white-space: normal;
   }
 
   .mode-strip {
