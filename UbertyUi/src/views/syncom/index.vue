@@ -273,25 +273,36 @@ onBeforeUnmount(() => {
 
     <section class="portal">
       <header class="portal-heading">
-        <div class="heading-main">
-          <div class="heading-icon">
-            <el-icon><DataAnalysis /></el-icon>
+        <div class="heading-icon">
+          <el-icon><DataAnalysis /></el-icon>
+        </div>
+        <div>
+          <p>UBERTY SYNTHETIC MICROBIOME</p>
+          <h1>Synthetic Microbial Community Design Portal</h1>
+        </div>
+      </header>
+
+      <section class="download-banner" aria-labelledby="download-banner-title">
+        <div class="download-visual" aria-hidden="true">
+          <el-icon><Download /></el-icon>
+        </div>
+        <div class="download-copy">
+          <div class="download-title-row">
+            <h2 id="download-banner-title">Offline SynCom Analysis Suite</h2>
+            <span class="download-badge">ONE-CLICK SETUP</span>
           </div>
-          <div>
-            <p>UBERTY SYNTHETIC MICROBIOME</p>
-            <h1>Synthetic Microbial Community Design Portal</h1>
-          </div>
+          <p>Run the full modeling pipeline on your own data with the standalone Windows package. No environment setup needed.</p>
         </div>
         <a
-          class="download-button"
+          class="download-cta"
           href="/MicroBiome-Builder-package.zip"
           download="MicroBiome-Builder-package.zip"
-          aria-label="Download MicroBiome Builder package"
+          aria-label="Download the offline SynCom analysis package"
         >
           <el-icon><Download /></el-icon>
-          <span>DOWNLOAD PACKAGE</span>
+          <span>Download package</span>
         </a>
-      </header>
+      </section>
 
       <div class="mode-strip">
         <span class="mode-dot"></span>
@@ -598,19 +609,12 @@ onBeforeUnmount(() => {
 }
 
 .portal-heading {
-  display: grid;
-  grid-template-columns: 1fr max-content 1fr;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 18px;
   margin-bottom: 27px;
   text-align: left;
-}
-
-.heading-main {
-  display: flex;
-  grid-column: 2;
-  align-items: center;
-  gap: 18px;
 }
 
 .heading-icon {
@@ -642,7 +646,6 @@ onBeforeUnmount(() => {
   font-size: clamp(27px, 3vw, 40px);
   line-height: 1.15;
   letter-spacing: -0.035em;
-  white-space: nowrap;
 }
 
 .portal-heading span {
@@ -652,39 +655,94 @@ onBeforeUnmount(() => {
   color: var(--muted);
 }
 
-.download-button {
+.download-banner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+  margin-bottom: 13px;
+  border: 1px solid #d5e8e2;
+  border-radius: 12px;
+  background: linear-gradient(120deg, rgba(233, 246, 241, 0.96), rgba(244, 250, 248, 0.92));
+  box-shadow: 0 8px 22px rgba(36, 97, 87, 0.06);
+}
+
+.download-visual {
+  display: grid;
+  flex: 0 0 58px;
+  height: 58px;
+  place-items: center;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(145deg, #63ad9c, #347d76);
+  box-shadow: 0 8px 18px rgba(52, 125, 118, 0.22);
+}
+
+.download-visual .el-icon {
+  font-size: 28px;
+}
+
+.download-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.download-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.download-copy h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.download-badge {
+  padding: 3px 9px;
+  border: 1px solid rgba(52, 125, 118, 0.28);
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #2c6e68;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.download-copy p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6b807c;
+}
+
+.download-cta {
   display: inline-flex;
-  grid-column: 3;
-  justify-self: end;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px;
-  border: 1px solid #4f9a91;
-  border-radius: 9px;
-  color: #2c6e68;
-  background: rgba(255, 255, 255, 0.9);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
+  padding: 11px 20px;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(135deg, #438b60, #2f7651);
+  box-shadow: 0 6px 14px rgba(42, 115, 75, 0.22);
+  font-size: 12px;
+  font-weight: 700;
   text-decoration: none;
-  transition: background 0.2s ease, box-shadow 0.2s ease;
+  white-space: nowrap;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.download-button:hover,
-.download-button:focus-visible {
-  background: #e7f2ef;
-  box-shadow: 0 4px 12px rgba(44, 110, 104, 0.16);
+.download-cta:hover,
+.download-cta:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(42, 115, 75, 0.28);
 }
 
-.download-button span {
-  display: inline;
-  margin: 0;
-  font-size: 11px;
-  color: inherit;
-}
-
-.download-button .el-icon {
+.download-cta .el-icon {
   font-size: 17px;
 }
 
@@ -1319,23 +1377,29 @@ onBeforeUnmount(() => {
   }
 
   .portal-heading {
-    display: flex;
     align-items: flex-start;
-    flex-wrap: wrap;
   }
 
   .heading-icon {
     display: none;
   }
 
-  .download-button {
-    justify-self: auto;
-    margin-top: 4px;
+  .download-banner {
+    flex-wrap: wrap;
+    padding: 15px;
+  }
+
+  .download-copy {
+    flex-basis: calc(100% - 76px);
+  }
+
+  .download-cta {
+    width: 100%;
+    justify-content: center;
   }
 
   .portal-heading h1 {
     font-size: 26px;
-    white-space: normal;
   }
 
   .mode-strip {
